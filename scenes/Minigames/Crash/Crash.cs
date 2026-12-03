@@ -168,7 +168,22 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         // If Out of Coins modal is active, handle modal input and freeze background controls
         if (_showOutOfCoinsModal)
         {
-            UpdateOutOfCoinsModal();
+            switch (OutOfCoinsModal.Update())
+            {
+                case OutOfCoinsResult.Dismissed:
+                    _showOutOfCoinsModal = false;
+                    break;
+                case OutOfCoinsResult.Deposit:
+                    _showOutOfCoinsModal = false;
+                    WantsDeposit = true;
+                    IsFinished = true;
+                    break;
+                case OutOfCoinsResult.Lobby:
+                    _showOutOfCoinsModal = false;
+                    WantsDeposit = false;
+                    IsFinished = true;
+                    break;
+            }
             return;
         }
 
@@ -586,7 +601,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         }
 
         // 1. Casino Header
-        if (BingoPlusHeader.Draw("AVIATOR CRASH", _currency))
+        if (BingoPlusHeader.Draw("AVIATOR CRASH", _currency, allowEscape: !_showOutOfCoinsModal))
         {
             IsFinished = true;
         }
@@ -603,7 +618,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         // 5. Out of Coins Modal Popup
         if (_showOutOfCoinsModal)
         {
-            DrawOutOfCoinsModal();
+            OutOfCoinsModal.Draw(_bet, _currency.Balance, "place this bet");
         }
     }
 
@@ -914,82 +929,6 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             Raylib.DrawRectangleLinesEx(prRect, isCurrent ? 3 : 1.5f, prBorder);
             UiFont.DrawCenteredInRect($"{AutoPresets[i]:0.00}x", prRect, 18, prText, isBold: true);
         }
-    }
-
-    // Modal Dialog Layout Rectangles
-    private static readonly Rectangle ModalBoxRect = new(585, 330, 750, 420);
-    private static readonly Rectangle ModalDepositBtnRect = new(630, 638, 308, 72);
-    private static readonly Rectangle ModalLobbyBtnRect = new(983, 638, 308, 72);
-    private static readonly Rectangle ModalCloseBtnRect = new(1281, 348, 39, 39);
-
-    private void UpdateOutOfCoinsModal()
-    {
-        if (UiImageButton.WasClicked(ModalCloseBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Escape))
-        {
-            _showOutOfCoinsModal = false;
-            return;
-        }
-
-        if (UiImageButton.WasClicked(ModalDepositBtnRect))
-        {
-            _showOutOfCoinsModal = false;
-            WantsDeposit = true;
-            IsFinished = true;
-            return;
-        }
-
-        if (UiImageButton.WasClicked(ModalLobbyBtnRect))
-        {
-            _showOutOfCoinsModal = false;
-            WantsDeposit = false;
-            IsFinished = true;
-            return;
-        }
-    }
-
-    private void DrawOutOfCoinsModal()
-    {
-        // 1. Semi-transparent dark background backdrop
-        Raylib.DrawRectangle(0, 0, GameCanvas.Width, GameCanvas.Height, new Color(0, 0, 0, 210));
-
-        // 2. Modal Card Frame
-        Raylib.DrawRectangleRec(ModalBoxRect, new Color(18, 24, 38, 255));
-        Raylib.DrawRectangleLinesEx(ModalBoxRect, 3, Color.Gold);
-
-        // 3. Close Button [X]
-        bool closeHov = UiImageButton.IsHovered(ModalCloseBtnRect);
-        Raylib.DrawRectangleRec(ModalCloseBtnRect, closeHov ? new Color(220, 38, 38, 200) : new Color(36, 44, 62, 255));
-        Raylib.DrawRectangleLinesEx(ModalCloseBtnRect, 1.5f, closeHov ? Color.Red : Color.Gray);
-        UiFont.DrawCenteredInRect("X", ModalCloseBtnRect, 21, Color.White, isBold: true);
-
-        // 4. Header Title & Icon
-        Rectangle titleRect = new(ModalBoxRect.X, ModalBoxRect.Y + 42, ModalBoxRect.Width, 51);
-        UiFont.DrawCenteredInRect("! OUT OF COINS !", titleRect, 36, Color.Gold, isBold: true);
-
-        // 5. Message Body
-        Rectangle msg1Rect = new(ModalBoxRect.X + 30, ModalBoxRect.Y + 120, ModalBoxRect.Width - 60, 42);
-        UiFont.DrawCenteredInRect($"You need {_bet:N2} coins to place this bet.", msg1Rect, 27, Color.White);
-
-        Rectangle msg2Rect = new(ModalBoxRect.X + 30, ModalBoxRect.Y + 172, ModalBoxRect.Width - 60, 39);
-        UiFont.DrawCenteredInRect($"Your current balance: {_currency.Balance:N2} coins", msg2Rect, 24, Color.LightGray);
-
-        Rectangle hintRect = new(ModalBoxRect.X + 30, ModalBoxRect.Y + 228, ModalBoxRect.Width - 60, 33);
-        UiFont.DrawCenteredInRect("Deposit coins now or return to the main lobby.", hintRect, 21, new Color(160, 174, 192, 255));
-
-        // 6. Action Buttons
-        // Deposit More
-        bool depHov = UiImageButton.IsHovered(ModalDepositBtnRect);
-        Color depBg = depHov ? new Color(40, 200, 100, 255) : new Color(34, 160, 80, 255);
-        Raylib.DrawRectangleRec(ModalDepositBtnRect, depBg);
-        Raylib.DrawRectangleLinesEx(ModalDepositBtnRect, 3, depHov ? Color.Lime : Color.Gold);
-        UiFont.DrawCenteredInRect("DEPOSIT MORE", ModalDepositBtnRect, 24, Color.White, isBold: true);
-
-        // Return to Lobby
-        bool lobHov = UiImageButton.IsHovered(ModalLobbyBtnRect);
-        Color lobBg = lobHov ? new Color(71, 85, 105, 255) : new Color(51, 65, 85, 255);
-        Raylib.DrawRectangleRec(ModalLobbyBtnRect, lobBg);
-        Raylib.DrawRectangleLinesEx(ModalLobbyBtnRect, 1.5f, lobHov ? Color.White : Color.Gray);
-        UiFont.DrawCenteredInRect("RETURN TO LOBBY", ModalLobbyBtnRect, 22.5f, Color.LightGray, isBold: true);
     }
 }
 

@@ -17,6 +17,7 @@ internal static class Program
         Raylib.SetExitKey(KeyboardKey.Null);
 
         Raylib.InitAudioDevice();
+        GameCanvas.Init();
         UiFont.Initialize();
 
         var currency = new CurrencyManager(1000m);
@@ -55,7 +56,7 @@ internal static class Program
                 }
             }
 
-            Raylib.BeginDrawing();
+            GameCanvas.Begin();
             Raylib.ClearBackground(Color.Black);
 
             if (activeGame != null)
@@ -67,10 +68,11 @@ internal static class Program
                 mainMenu.Draw();
             }
 
-            Raylib.EndDrawing();
+            GameCanvas.End();
         }
 
         activeGame?.Stop();
+        GameCanvas.Unload();
         UiFont.Unload();
         if (Raylib.IsAudioDeviceReady())
         {

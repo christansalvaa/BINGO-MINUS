@@ -34,7 +34,7 @@ internal static class OutOfCoinsModal
 
     public static OutOfCoinsResult Update()
     {
-        if (UiImageButton.WasClicked(CloseBtnRect)) return OutOfCoinsResult.Dismissed;
+        if (UiImageButton.WasClicked(CloseBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Escape)) return OutOfCoinsResult.Dismissed;
         if (UiImageButton.WasClicked(DepositBtnRect)) return OutOfCoinsResult.Deposit;
         if (UiImageButton.WasClicked(LobbyBtnRect)) return OutOfCoinsResult.Lobby;
         return OutOfCoinsResult.None;

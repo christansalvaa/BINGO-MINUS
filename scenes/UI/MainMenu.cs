@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using Raylib_cs;
 
@@ -23,11 +24,12 @@ internal sealed class MainMenuScene
 
     // Fixed Left Sidebar (1920x1080)
     private const float SidebarWidth = 300f;
-    private static readonly Rectangle LogoBoxRect = new(24, 30, 252, 130);
-    private static readonly Rectangle BalanceRect = new(24, 180, 252, 74);
-    private static readonly Rectangle NavGamesRect = new(36, 286, 228, 68);
-    private static readonly Rectangle NavFundsRect = new(36, 372, 228, 68);
-    private static readonly Rectangle NavAboutRect = new(36, 458, 228, 68);
+    private static readonly Rectangle LogoBoxRect = new(25, 30, 250, 92);
+    private static readonly Rectangle BalanceRect = new(25, 148, 250, 100);
+    private static readonly Rectangle NavGamesRect = new(50, 286, 200, 70);
+    private static readonly Rectangle NavFundsRect = new(50, 372, 200, 70);
+    private static readonly Rectangle NavAboutRect = new(50, 458, 200, 70);
+    private static readonly Rectangle MuteBtnRect = new(50, 936, 200, 70);
 
     // Right Content Area (X = 300..1920, Width = 1620)
     private const float ContentX = 360f;
@@ -48,13 +50,33 @@ internal sealed class MainMenuScene
     private Texture2D _heroBanner;
     private Texture2D _sidebarBg;
     private Texture2D _rightBg;
+    private Texture2D _balanceBg;
+    private Texture2D _crashoutLogo;
+    private Texture2D _gcashQrTex;
+    private readonly Texture2D[] _packIdle = new Texture2D[3];
+    private readonly Texture2D[] _packHover = new Texture2D[3];
+    private readonly Texture2D[] _packActive = new Texture2D[3];
+    private readonly CasinoSfx _sfx = new();
+    private int _pendingPackIndex = -1;
+
+    private sealed record CoinPack(decimal Amount, string Label, string Subtitle, string MemePrice, Color Accent, string Key);
+
+    private static readonly CoinPack[] CoinPacks =
+    [
+        new(100m, "+100", "STARTER PACK", "PHP 10.00", new Color(220, 102, 38, 255), "shop_100"),
+        new(250m, "+250", "POPULAR PACK", "PHP 25.00", new Color(0, 149, 218, 255),  "shop_250"),
+        new(500m, "+500", "HIGH ROLLER",  "PHP 50.00", new Color(217, 119, 6, 255),  "shop_500"),
+    ];
+    private Texture2D _btnGamesIdle, _btnGamesHover, _btnGamesActive;
+    private Texture2D _btnFundsIdle, _btnFundsHover, _btnFundsActive;
+    private Texture2D _btnAboutIdle, _btnAboutHover, _btnAboutActive;
+    private Texture2D _btnSoundIdle, _btnSoundHover, _btnSoundActive;
     private readonly Dictionary<string, Texture2D> _cardTextures = new(StringComparer.OrdinalIgnoreCase);
 
     private SidebarTab _activeTab = SidebarTab.Games;
-    private string _fundsMessage = "Select a coin pack to instantly refill your demo balance.";
-    private Color _fundsMessageColor = Color.LightGray;
     private float _scrollY;
     private float _targetScrollY;
+    private float _payConfirmedTimer;
 
     // Game Registry: add a new minigame in a single line here.
     private static readonly List<GameRegistryItem> Games =
@@ -82,6 +104,34 @@ internal sealed class MainMenuScene
         _heroBanner = UiImageButton.LoadTexture("scenes/UI/assets/banner.png");
         _sidebarBg = UiImageButton.LoadTexture("scenes/UI/assets/sidebar.png");
         _rightBg = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
+        _balanceBg = UiImageButton.LoadTexture("scenes/UI/assets/balance.png");
+        _crashoutLogo = UiImageButton.LoadTexture("scenes/UI/assets/crashout_logo.png");
+        _sfx.Load();
+
+        _gcashQrTex = TryLoadOptionalTexture("scenes/UI/assets/funds/gcash_qr.png");
+        for (int i = 0; i < CoinPacks.Length; i++)
+        {
+            string key = CoinPacks[i].Key;
+            _packIdle[i] = TryLoadOptionalTexture($"scenes/UI/assets/funds/idle_{key}.png");
+            _packHover[i] = TryLoadOptionalTexture($"scenes/UI/assets/funds/hover_{key}.png");
+            _packActive[i] = TryLoadOptionalTexture($"scenes/UI/assets/funds/active_{key}.png");
+        }
+
+        _btnGamesIdle = UiImageButton.LoadTexture("scenes/UI/assets/buttons/idle_games.png");
+        _btnGamesHover = UiImageButton.LoadTexture("scenes/UI/assets/buttons/hover_games.png");
+        _btnGamesActive = UiImageButton.LoadTexture("scenes/UI/assets/buttons/active_games.png");
+
+        _btnFundsIdle = UiImageButton.LoadTexture("scenes/UI/assets/buttons/idle_funds.png");
+        _btnFundsHover = UiImageButton.LoadTexture("scenes/UI/assets/buttons/hover_funds.png");
+        _btnFundsActive = UiImageButton.LoadTexture("scenes/UI/assets/buttons/active_funds.png");
+
+        _btnAboutIdle = UiImageButton.LoadTexture("scenes/UI/assets/buttons/idle_about.png");
+        _btnAboutHover = UiImageButton.LoadTexture("scenes/UI/assets/buttons/hover_about.png");
+        _btnAboutActive = UiImageButton.LoadTexture("scenes/UI/assets/buttons/active_about.png");
+
+        _btnSoundIdle = UiImageButton.LoadTexture("scenes/UI/assets/buttons/idle_sound.png");
+        _btnSoundHover = UiImageButton.LoadTexture("scenes/UI/assets/buttons/hover_sound.png");
+        _btnSoundActive = UiImageButton.LoadTexture("scenes/UI/assets/buttons/active_sound.png");
 
         foreach (var game in Games)
         {
@@ -92,15 +142,32 @@ internal sealed class MainMenuScene
         }
     }
 
+    private static Texture2D TryLoadOptionalTexture(string relativePath)
+    {
+        string p1 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
+        string p2 = Path.Combine(Directory.GetCurrentDirectory(), relativePath);
+        if (!File.Exists(p1) && !File.Exists(p2) && !File.Exists(relativePath))
+        {
+            return default;
+        }
+        return UiImageButton.LoadTexture(relativePath);
+    }
+
     public void OpenFunds()
     {
         _activeTab = SidebarTab.Funds;
-        _fundsMessage = "Select a coin pack to instantly refill your demo balance.";
-        _fundsMessageColor = Color.LightGray;
+        _pendingPackIndex = -1;
+        _payConfirmedTimer = 0f;
     }
 
     public MainMenuResult Update()
     {
+        if (_pendingPackIndex >= 0)
+        {
+            UpdatePayNowModal();
+            return default;
+        }
+
         // Sidebar Navigation
         if (UiImageButton.WasClicked(NavGamesRect))
         {
@@ -117,6 +184,12 @@ internal sealed class MainMenuScene
         if (UiImageButton.WasClicked(NavAboutRect))
         {
             _activeTab = SidebarTab.About;
+            return default;
+        }
+
+        if (UiImageButton.WasClicked(MuteBtnRect))
+        {
+            CasinoSfx.ToggleMute();
             return default;
         }
 
@@ -201,39 +274,31 @@ internal sealed class MainMenuScene
         }
 
         DrawSidebar();
+
+        if (_pendingPackIndex >= 0)
+        {
+            DrawPayNowModal();
+        }
+    }
+
+    private static Rectangle GetCoinPackRect(int index)
+    {
+        const float gap = 56f;
+        float startX = ContentX + (ContentWidth - (CoinPacks.Length * CardWidth + (CoinPacks.Length - 1) * gap)) * 0.5f;
+        return new Rectangle(startX + index * (CardWidth + gap), 330f, CardWidth, CardHeight);
     }
 
     private void UpdateFundsContent()
     {
-        const float packW = 315f;
-        const float packH = 355f;
-        const float gap = 40f;
-        float startX = ContentX + (ContentWidth - (4 * packW + 3 * gap)) / 2f;
-        float packY = 390f;
-
-        if (UiImageButton.WasClicked(new Rectangle(startX, packY, packW, packH)))
+        for (int i = 0; i < CoinPacks.Length; i++)
         {
-            _currency.Add(100m);
-            _fundsMessage = "Success! +100 Demo Coins credited to your wallet!";
-            _fundsMessageColor = Color.Lime;
-        }
-        else if (UiImageButton.WasClicked(new Rectangle(startX + packW + gap, packY, packW, packH)))
-        {
-            _currency.Add(500m);
-            _fundsMessage = "Success! +500 Demo Coins credited to your wallet!";
-            _fundsMessageColor = Color.Lime;
-        }
-        else if (UiImageButton.WasClicked(new Rectangle(startX + 2 * (packW + gap), packY, packW, packH)))
-        {
-            _currency.Add(1000m);
-            _fundsMessage = "Success! +1,000 Demo Coins credited to your wallet!";
-            _fundsMessageColor = Color.Lime;
-        }
-        else if (UiImageButton.WasClicked(new Rectangle(startX + 3 * (packW + gap), packY, packW, packH)))
-        {
-            _currency.Add(5000m);
-            _fundsMessage = "VIP Pack! +5,000 Demo Coins credited to your wallet!";
-            _fundsMessageColor = Color.Gold;
+            if (UiImageButton.WasClicked(GetCoinPackRect(i)))
+            {
+                _pendingPackIndex = i;
+                _payConfirmedTimer = 0f;
+                _sfx.Play(Sfx.Click, 0.8f);
+                return;
+            }
         }
     }
 
@@ -243,43 +308,200 @@ internal sealed class MainMenuScene
         Raylib.DrawRectangleRec(panel, Color.White);
         Raylib.DrawRectangleLinesEx(panel, 2, new Color(210, 214, 220, 255));
 
-        UiFont.DrawCenteredInRect("CASHIER & COIN SHOP", new Rectangle(panel.X, panel.Y + 42, panel.Width, 48), 40, new Color(30, 34, 42, 255), isBold: true);
-        UiFont.DrawCenteredInRect("FREE DEMO REFILLS", new Rectangle(panel.X, panel.Y + 104, panel.Width, 38), 32, new Color(220, 102, 38, 255), isBold: true);
-        UiFont.DrawCenteredInRect("Tap any package to instantly deposit demo credits into your account.", new Rectangle(panel.X, panel.Y + 154, panel.Width, 30), 22, new Color(90, 95, 105, 255));
-        Color msgColor = _fundsMessageColor.R == Color.Lime.R && _fundsMessageColor.G == Color.Lime.G
-            ? new Color(22, 163, 74, 255)
-            : _fundsMessageColor.R == Color.Gold.R && _fundsMessageColor.G == Color.Gold.G
-                ? new Color(220, 102, 38, 255)
-                : new Color(90, 95, 105, 255);
-        UiFont.DrawCenteredInRect(_fundsMessage, new Rectangle(panel.X, panel.Y + 216, panel.Width, 36), 26, msgColor, isBold: true);
+        UiFont.DrawCenteredInRect("CASHIER & COIN SHOP", new Rectangle(panel.X, panel.Y + 64, panel.Width, 50), 42, new Color(30, 34, 42, 255), isBold: true);
+        UiFont.DrawCenteredInRect("INSTANT COIN TOP UP", new Rectangle(panel.X, panel.Y + 128, panel.Width, 40), 32, new Color(220, 102, 38, 255), isBold: true);
+        UiFont.DrawCenteredInRect("Pick a coin pack below to top up your coins.", new Rectangle(panel.X, panel.Y + 182, panel.Width, 34), 26, new Color(100, 108, 122, 255));
 
-        const float packW = 315f;
-        const float packH = 355f;
-        const float gap = 40f;
-        float startX = ContentX + (ContentWidth - (4 * packW + 3 * gap)) / 2f;
-        float packY = 390f;
-
-        DrawPackCard(new Rectangle(startX, packY, packW, packH), "+100", "STARTER PACK");
-        DrawPackCard(new Rectangle(startX + packW + gap, packY, packW, packH), "+500", "POPULAR PACK");
-        DrawPackCard(new Rectangle(startX + 2 * (packW + gap), packY, packW, packH), "+1,000", "HIGH ROLLER");
-        DrawPackCard(new Rectangle(startX + 3 * (packW + gap), packY, packW, packH), "+5,000", "VIP PACK");
-
-        UiFont.DrawCenteredInRect("DEMO CURRENCY ONLY -- NO REAL MONEY INVOLVED", new Rectangle(panel.X, panel.Y + panel.Height - 64, panel.Width, 28), 18, new Color(110, 115, 125, 255));
+        // 3 Game-Card-Sized Coin Packs (+100, +250, +500)
+        for (int i = 0; i < CoinPacks.Length; i++)
+        {
+            DrawPackCard(i, GetCoinPackRect(i));
+        }
     }
 
-    private static void DrawPackCard(Rectangle rect, string amount, string subtitle)
+    private void DrawPackCard(int index, Rectangle rect)
     {
-        bool hovered = UiImageButton.IsHovered(rect);
+        var pack = CoinPacks[index];
+        bool hovered = _pendingPackIndex < 0 && UiImageButton.IsHovered(rect);
+        bool isPressed = hovered && Raylib.IsMouseButtonDown(MouseButton.Left);
+        bool isActive = _pendingPackIndex == index || isPressed;
+
+        Texture2D idle = _packIdle[index];
+        Texture2D hover = _packHover[index];
+        Texture2D active = _packActive[index];
+
         Rectangle drawRect = hovered
             ? new Rectangle(rect.X - 4.5f, rect.Y - 6f, rect.Width + 9f, rect.Height + 12f)
             : rect;
-        UiButton.DrawNinePatch(
-            drawRect,
-            hovered ? new Color(210, 210, 210, 255) : Color.White);
 
-        UiFont.DrawCenteredInRect(amount, new Rectangle(drawRect.X, drawRect.Y + 90, drawRect.Width, 60), 48, Color.White, isBold: true);
-        UiFont.DrawCenteredInRect("COINS", new Rectangle(drawRect.X, drawRect.Y + 158, drawRect.Width, 36), 24, new Color(235, 235, 235, 255), isBold: true);
-        UiFont.DrawCenteredInRect(subtitle, new Rectangle(drawRect.X, drawRect.Y + 230, drawRect.Width, 32), 20, Color.White, isBold: true);
+        if (idle.Id != 0)
+        {
+            Texture2D tex = isActive && active.Id != 0
+                ? active
+                : hovered && hover.Id != 0
+                    ? hover
+                    : idle;
+            Raylib.DrawTexturePro(tex, new Rectangle(0, 0, tex.Width, tex.Height), drawRect, Vector2.Zero, 0f, Color.White);
+            return;
+        }
+
+        // Stylized fallback card matching 345x415 game card proportions
+        Color bg = isActive
+            ? new Color(255, 243, 232, 255)
+            : hovered
+                ? new Color(255, 250, 245, 255)
+                : new Color(248, 250, 252, 255);
+        Raylib.DrawRectangleRec(drawRect, bg);
+        Raylib.DrawRectangle((int)drawRect.X, (int)drawRect.Y, (int)drawRect.Width, 12, pack.Accent);
+        Raylib.DrawRectangleLinesEx(drawRect, hovered || isActive ? 3f : 2f, hovered || isActive ? pack.Accent : new Color(210, 214, 220, 255));
+
+        // Coin emblem circle
+        Vector2 emblemCenter = new(drawRect.X + drawRect.Width * 0.5f, drawRect.Y + 112f);
+        Raylib.DrawCircleV(emblemCenter, 48f, pack.Accent);
+        Raylib.DrawCircleLines((int)emblemCenter.X, (int)emblemCenter.Y, 48f, Color.Gold);
+        UiFont.DrawCenteredInRect("$", new Rectangle(emblemCenter.X - 48f, emblemCenter.Y - 48f, 96f, 96f), 42, Color.White, isBold: true);
+
+        UiFont.DrawCenteredInRect(pack.Label, new Rectangle(drawRect.X, drawRect.Y + 182f, drawRect.Width, 64f), 54, new Color(30, 34, 42, 255), isBold: true);
+        UiFont.DrawCenteredInRect("COINS", new Rectangle(drawRect.X, drawRect.Y + 248f, drawRect.Width, 32f), 24, new Color(110, 118, 132, 255), isBold: true);
+        UiFont.DrawCenteredInRect(pack.Subtitle, new Rectangle(drawRect.X, drawRect.Y + 286f, drawRect.Width, 32f), 22, pack.Accent, isBold: true);
+
+        // Bottom CTA pill
+        Rectangle ctaRect = new(drawRect.X + 42f, drawRect.Y + 338f, drawRect.Width - 84f, 52f);
+        Raylib.DrawRectangleRec(ctaRect, hovered ? pack.Accent : new Color(30, 34, 42, 255));
+        UiFont.DrawCenteredInRect("TOP UP", ctaRect, 24, Color.White, isBold: true);
+    }
+
+    private static readonly Rectangle PayModalRect = new(540, 110, 840, 860);
+    private static readonly Rectangle PayModalCloseRect = new(1318, 130, 44, 44);
+    private static readonly Rectangle PayModalOkayRect = new(710, 864, 500, 76);
+
+    private void CompletePendingPack()
+    {
+        if (_pendingPackIndex < 0 || _pendingPackIndex >= CoinPacks.Length) return;
+
+        var pack = CoinPacks[_pendingPackIndex];
+        _currency.Add(pack.Amount);
+        _sfx.Play(Sfx.Win, 0.85f);
+        _payConfirmedTimer = 1.0f;
+    }
+
+    private void UpdatePayNowModal()
+    {
+        if (_payConfirmedTimer > 0f)
+        {
+            _payConfirmedTimer -= Raylib.GetFrameTime();
+            if (_payConfirmedTimer <= 0f
+                || Raylib.IsMouseButtonPressed(MouseButton.Left)
+                || Raylib.IsKeyPressed(KeyboardKey.Escape))
+            {
+                _payConfirmedTimer = 0f;
+                _pendingPackIndex = -1;
+            }
+            return;
+        }
+
+        if (UiImageButton.WasClicked(PayModalOkayRect))
+        {
+            CompletePendingPack();
+            return;
+        }
+
+        if (UiImageButton.WasClicked(PayModalCloseRect) || Raylib.IsKeyPressed(KeyboardKey.Escape))
+        {
+            _pendingPackIndex = -1;
+        }
+    }
+
+    private void DrawPayNowModal()
+    {
+        var pack = CoinPacks[_pendingPackIndex];
+        bool isConfirmed = _payConfirmedTimer > 0f;
+
+        Raylib.DrawRectangle(0, 0, GameCanvas.Width, GameCanvas.Height, new Color(0, 0, 0, 200));
+
+        Color accentBlue = isConfirmed ? new Color(22, 163, 74, 255) : new Color(0, 125, 254, 255);
+        Raylib.DrawRectangleRec(PayModalRect, Color.White);
+        Raylib.DrawRectangleLinesEx(PayModalRect, 4f, accentBlue);
+
+        // Header Strip
+        Rectangle header = new(PayModalRect.X, PayModalRect.Y, PayModalRect.Width, 92);
+        Raylib.DrawRectangleRec(header, accentBlue);
+        UiFont.DrawCenteredInRect(isConfirmed ? "PAYMENT CONFIRMED!" : "PAY ME NOW", header, 38, Color.White, isBold: true);
+
+        if (isConfirmed)
+        {
+            // Big Green Checkmark Badge
+            Vector2 center = new(PayModalRect.X + PayModalRect.Width * 0.5f, PayModalRect.Y + 340f);
+            Raylib.DrawCircleV(center, 96f, new Color(22, 163, 74, 255));
+            Raylib.DrawCircleLines((int)center.X, (int)center.Y, 96f, new Color(187, 247, 208, 255));
+
+            // Checkmark lines
+            Vector2 p1 = new(center.X - 38f, center.Y + 4f);
+            Vector2 p2 = new(center.X - 10f, center.Y + 34f);
+            Vector2 p3 = new(center.X + 42f, center.Y - 28f);
+            Raylib.DrawLineEx(p1, p2, 12f, Color.White);
+            Raylib.DrawLineEx(p2, p3, 12f, Color.White);
+
+            UiFont.DrawCenteredInRect(
+                $"{pack.Label} COINS ADDED!",
+                new Rectangle(PayModalRect.X, PayModalRect.Y + 490f, PayModalRect.Width, 54),
+                40,
+                new Color(22, 163, 74, 255),
+                isBold: true);
+            UiFont.DrawCenteredInRect(
+                "THANK YOU FOR YOUR SERVICE",
+                new Rectangle(PayModalRect.X, PayModalRect.Y + 560f, PayModalRect.Width, 36),
+                24,
+                new Color(100, 110, 125, 255),
+                isBold: true);
+            return;
+        }
+
+        // Close Button [X]
+        bool closeHov = UiImageButton.IsHovered(PayModalCloseRect);
+        Raylib.DrawRectangleRec(PayModalCloseRect, closeHov ? new Color(220, 38, 38, 255) : new Color(0, 95, 200, 255));
+        UiFont.DrawCenteredInRect("X", PayModalCloseRect, 24, Color.White, isBold: true);
+
+        // Pack Summary
+        UiFont.DrawCenteredInRect(
+            $"{pack.Label} COINS  |  {pack.MemePrice}",
+            new Rectangle(PayModalRect.X, PayModalRect.Y + 114, PayModalRect.Width, 44),
+            32,
+            new Color(30, 34, 42, 255),
+            isBold: true);
+
+        // GCash QR Frame
+        Rectangle qrFrame = new(PayModalRect.X + 200, PayModalRect.Y + 180, 440, 440);
+        Raylib.DrawRectangleRec(qrFrame, new Color(245, 249, 255, 255));
+        Raylib.DrawRectangleLinesEx(qrFrame, 2.5f, new Color(0, 125, 254, 180));
+
+        if (_gcashQrTex.Id != 0)
+        {
+            float scale = Math.Min((qrFrame.Width - 24f) / _gcashQrTex.Width, (qrFrame.Height - 24f) / _gcashQrTex.Height);
+            float w = _gcashQrTex.Width * scale;
+            float h = _gcashQrTex.Height * scale;
+            Rectangle qrDest = new(qrFrame.X + (qrFrame.Width - w) * 0.5f, qrFrame.Y + (qrFrame.Height - h) * 0.5f, w, h);
+            Raylib.DrawTexturePro(_gcashQrTex, new Rectangle(0, 0, _gcashQrTex.Width, _gcashQrTex.Height), qrDest, Vector2.Zero, 0f, Color.White);
+        }
+        else
+        {
+            UiFont.DrawCenteredInRect("GCASH QR PLACEHOLDER", new Rectangle(qrFrame.X, qrFrame.Y + 165, qrFrame.Width, 44), 28, new Color(0, 125, 254, 255), isBold: true);
+            UiFont.DrawCenteredInRect("Drop gcash_qr.png in #implem", new Rectangle(qrFrame.X, qrFrame.Y + 220, qrFrame.Width, 34), 22, new Color(100, 110, 125, 255));
+        }
+
+        // Forceful Prompt
+        UiFont.DrawCenteredInRect(
+            "SCAN THE QR RIGHT NOW",
+            new Rectangle(PayModalRect.X, PayModalRect.Y + 650, PayModalRect.Width, 40),
+            30,
+            new Color(0, 125, 254, 255),
+            isBold: true);
+
+        // I PAID Confirmation Button
+        bool okayHov = UiImageButton.IsHovered(PayModalOkayRect);
+        Raylib.DrawRectangleRec(PayModalOkayRect, okayHov ? new Color(0, 105, 225, 255) : new Color(0, 125, 254, 255));
+        Raylib.DrawRectangleLinesEx(PayModalOkayRect, 2.5f, okayHov ? Color.Gold : new Color(0, 95, 200, 255));
+        UiFont.DrawCenteredInRect("I PAID", PayModalOkayRect, 32, Color.White, isBold: true);
     }
 
     private void DrawGamesContent()
@@ -317,34 +539,71 @@ internal sealed class MainMenuScene
         Raylib.DrawRectangleRec(panel, Color.White);
         Raylib.DrawRectangleLinesEx(panel, 2, new Color(210, 214, 220, 255));
 
-        UiFont.DrawText("ABOUT BINGO MINUS", panel.X + 60, panel.Y + 54, 42, new Color(220, 102, 38, 255), isBold: true);
-        UiFont.DrawText("A satirical casino lobby built with C#, .NET, and Raylib-cs.", panel.X + 60, panel.Y + 114, 24, new Color(90, 95, 105, 255));
-
-        Raylib.DrawLine((int)panel.X + 60, (int)panel.Y + 168, (int)(panel.X + panel.Width - 60), (int)panel.Y + 168, new Color(220, 224, 230, 255));
-
-        UiFont.DrawText("CRASHOUT STUDIOS", panel.X + 60, panel.Y + 196, 28, new Color(30, 34, 42, 255), isBold: true);
-        string[] credits =
-        [
-            "christansalvaa  --  Project Manager",
-            "Xclipsey        --  Project Developer",
-            "Kennsama        --  Project Developer",
-            "bruce           --  Project Developer",
-            "rhy             --  Project Developer",
-            "TheBiggestPig   --  Project Artist",
-            "Proksy24        --  Project Artist / SFX Artist"
-        ];
-
-        float y = panel.Y + 250;
-        foreach (string line in credits)
+        // Centered BINGO MINUS Logo
+        if (_logo.Id != 0)
         {
-            UiFont.DrawText(line, panel.X + 72, y, 22, new Color(55, 60, 70, 255));
-            y += 42;
+            float logoW = 340f;
+            float logoH = 125f;
+            Rectangle logoDest = new(panel.X + (panel.Width - logoW) * 0.5f, panel.Y + 64, logoW, logoH);
+            Raylib.DrawTexturePro(_logo, new Rectangle(0, 0, _logo.Width, _logo.Height), logoDest, Vector2.Zero, 0f, Color.White);
+        }
+        else
+        {
+            UiFont.DrawCenteredInRect("BINGO MINUS", new Rectangle(panel.X, panel.Y + 80, panel.Width, 64), 52, new Color(220, 102, 38, 255), isBold: true);
         }
 
-        Rectangle notice = new(panel.X + 60, panel.Y + panel.Height - 120, panel.Width - 120, 64);
-        Raylib.DrawRectangleRec(notice, new Color(255, 245, 238, 255));
-        Raylib.DrawRectangleLinesEx(notice, 1.5f, new Color(220, 102, 38, 180));
-        UiFont.DrawCenteredInRect("DEMO CURRENCY ONLY -- PLAY MONEY ONLY, NO REAL-MONEY GAMBLING.", notice, 20, new Color(200, 82, 24, 255), isBold: true);
+        // Larger Centered Tagline
+        UiFont.DrawCenteredInRect(
+            "A satirical arcade casino built with C#, .NET 10, and Raylib-cs.",
+            new Rectangle(panel.X, panel.Y + 214, panel.Width, 38),
+            26,
+            new Color(100, 108, 122, 255));
+
+        // Subtle Divider
+        float divW = 720f;
+        float divX = panel.X + (panel.Width - divW) * 0.5f;
+        Raylib.DrawLine((int)divX, (int)panel.Y + 282, (int)(divX + divW), (int)panel.Y + 282, new Color(225, 229, 235, 255));
+
+        // Centered Airy Group: [Crashout Studios Logo] + [Larger Credits]
+        float groupX = panel.X + 220f;
+        float contentTopY = panel.Y + 328f;
+
+        if (_crashoutLogo.Id != 0)
+        {
+            float cW = 220f;
+            float cH = 319f; // Exact 180:261 aspect ratio
+            Rectangle cDest = new(groupX, contentTopY + 58f, cW, cH);
+            Raylib.DrawTexturePro(_crashoutLogo, new Rectangle(0, 0, _crashoutLogo.Width, _crashoutLogo.Height), cDest, Vector2.Zero, 0f, Color.White);
+        }
+
+        float creditsX = _crashoutLogo.Id != 0 ? groupX + 310f : panel.X + panel.Width * 0.5f - 260f;
+        UiFont.DrawText("CRASHOUT STUDIOS", creditsX, contentTopY, 32, new Color(220, 102, 38, 255), isBold: true);
+
+        (string Name, string Role)[] credits =
+        [
+            ("christansalvaa",  "Project Manager"),
+            ("Xclipsey",        "Project Developer"),
+            ("Kennsama",        "Project Developer"),
+            ("Bruce Verba",     "Project Developer"),
+            ("Rubilry Gabiana", "Project Developer"),
+            ("TheBiggestPig",   "Project Artist"),
+            ("Proksy24",        "Project Artist / SFX Artist")
+        ];
+
+        float rowY = contentTopY + 64f;
+        foreach (var (name, role) in credits)
+        {
+            UiFont.DrawText(name, creditsX, rowY, 28, new Color(35, 40, 52, 255), isBold: true);
+            UiFont.DrawText(role, creditsX + 295f, rowY + 2f, 26, new Color(110, 118, 132, 255));
+            rowY += 58f;
+        }
+
+        // Clean Bottom Disclaimer
+        UiFont.DrawCenteredInRect(
+            "NOT AFFILIATED WITH BINGOPLUS  |  SATIRICAL PARODY PROJECT",
+            new Rectangle(panel.X, panel.Y + panel.Height - 72, panel.Width, 32),
+            19,
+            new Color(145, 152, 165, 255));
     }
 
     private void DrawSidebar()
@@ -379,41 +638,35 @@ internal sealed class MainMenuScene
         }
 
         // Coin Balance Pill
-        Raylib.DrawRectangleRec(BalanceRect, new Color(248, 248, 250, 255));
-        Raylib.DrawRectangleLinesEx(BalanceRect, 1.5f, new Color(220, 102, 38, 200));
-
-        Raylib.DrawCircle((int)BalanceRect.X + 34, (int)(BalanceRect.Y + BalanceRect.Height / 2f), 19f, new Color(220, 102, 38, 255));
-        UiFont.DrawText("$", (int)BalanceRect.X + 27, (int)(BalanceRect.Y + BalanceRect.Height / 2f) - 12, 24, Color.White, isBold: true);
-
-        UiFont.DrawText("COINS", BalanceRect.X + 66, BalanceRect.Y + 12, 14, new Color(100, 105, 115, 255), isBold: true);
-        UiFont.DrawText($"{_currency.Balance:N2}", BalanceRect.X + 66, BalanceRect.Y + 32, 26, new Color(200, 82, 24, 255), isBold: true);
-
-        // Navigation Buttons
-        DrawSidebarButton(NavGamesRect, "Games", _activeTab == SidebarTab.Games);
-        DrawSidebarButton(NavFundsRect, "Funds", _activeTab == SidebarTab.Funds);
-        DrawSidebarButton(NavAboutRect, "About", _activeTab == SidebarTab.About);
-
-        // Sidebar Footer
-        UiFont.DrawCenteredInRect("DEMO CURRENCY ONLY", new Rectangle(16, GameCanvas.Height - 54, SidebarWidth - 32, 24), 14, new Color(70, 80, 100, 255));
-        UiFont.DrawCenteredInRect("BINGO MINUS LOBBY", new Rectangle(16, GameCanvas.Height - 32, SidebarWidth - 32, 22), 13, new Color(40, 50, 70, 255), isBold: true);
-    }
-
-    private static void DrawSidebarButton(Rectangle rect, string label, bool active)
-    {
-        bool hovered = UiImageButton.IsHovered(rect);
-        Rectangle drawRect = hovered
-            ? new Rectangle(rect.X - 3f, rect.Y - 4f, rect.Width + 6f, rect.Height + 8f)
-            : rect;
-        Color tint = hovered ? new Color(210, 210, 210, 255) : Color.White;
-
-        UiButton.DrawNinePatch(drawRect, tint);
-
-        if (active)
+        if (_balanceBg.Id != 0)
         {
-            Raylib.DrawRectangle((int)drawRect.X, (int)drawRect.Y, 6, (int)drawRect.Height, new Color(160, 62, 18, 255));
+            Raylib.DrawTexturePro(_balanceBg, new Rectangle(0, 0, _balanceBg.Width, _balanceBg.Height), BalanceRect, Vector2.Zero, 0f, Color.White);
+            UiFont.DrawText("COINS", BalanceRect.X + BalanceRect.Width * 0.36f, BalanceRect.Y + BalanceRect.Height * 0.24f, 15, new Color(100, 105, 115, 255), isBold: true);
+            UiFont.DrawText($"{_currency.Balance:N2}", BalanceRect.X + BalanceRect.Width * 0.36f, BalanceRect.Y + BalanceRect.Height * 0.44f, 25, new Color(200, 82, 24, 255), isBold: true);
+        }
+        else
+        {
+            Raylib.DrawRectangleRec(BalanceRect, new Color(248, 248, 250, 255));
+            Raylib.DrawRectangleLinesEx(BalanceRect, 1.5f, new Color(220, 102, 38, 200));
+
+            Raylib.DrawCircle((int)BalanceRect.X + 34, (int)(BalanceRect.Y + BalanceRect.Height / 2f), 19f, new Color(220, 102, 38, 255));
+            UiFont.DrawText("$", (int)BalanceRect.X + 27, (int)(BalanceRect.Y + BalanceRect.Height / 2f) - 12, 24, Color.White, isBold: true);
+
+            UiFont.DrawText("COINS", BalanceRect.X + 66, BalanceRect.Y + 12, 14, new Color(100, 105, 115, 255), isBold: true);
+            UiFont.DrawText($"{_currency.Balance:N2}", BalanceRect.X + 66, BalanceRect.Y + 32, 26, new Color(200, 82, 24, 255), isBold: true);
         }
 
-        UiFont.DrawCenteredInRect(label, drawRect, 24, Color.White, isBold: active);
+        // Navigation Buttons
+        UiImageButton.DrawStateButton(_btnGamesIdle, _btnGamesHover, _btnGamesActive, NavGamesRect, _activeTab == SidebarTab.Games);
+        UiImageButton.DrawStateButton(_btnFundsIdle, _btnFundsHover, _btnFundsActive, NavFundsRect, _activeTab == SidebarTab.Funds);
+        UiImageButton.DrawStateButton(_btnAboutIdle, _btnAboutHover, _btnAboutActive, NavAboutRect, _activeTab == SidebarTab.About);
+
+        // Physical Audio Mute Button (Active = Muted)
+        UiImageButton.DrawStateButton(_btnSoundIdle, _btnSoundHover, _btnSoundActive, MuteBtnRect, CasinoSfx.IsMuted);
+
+        // Sidebar Footer
+        UiFont.DrawCenteredInRect("NOT AFFILIATED WITH BINGOPLUS", new Rectangle(12, GameCanvas.Height - 54, SidebarWidth - 24, 24), 13, new Color(70, 80, 100, 255));
+        UiFont.DrawCenteredInRect("BINGO MINUS LOBBY", new Rectangle(16, GameCanvas.Height - 32, SidebarWidth - 32, 22), 13, new Color(40, 50, 70, 255), isBold: true);
     }
 
     private Rectangle GetCardRect(int index)

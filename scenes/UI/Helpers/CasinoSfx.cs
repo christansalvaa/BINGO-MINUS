@@ -18,6 +18,19 @@ internal enum Sfx
 
 internal sealed class CasinoSfx
 {
+    public static bool IsMuted { get; private set; }
+
+    public static void SetMuted(bool muted)
+    {
+        IsMuted = muted;
+        if (Raylib.IsAudioDeviceReady())
+        {
+            Raylib.SetMasterVolume(muted ? 0f : 1f);
+        }
+    }
+
+    public static void ToggleMute() => SetMuted(!IsMuted);
+
     private const string AudioDir = "scenes/Minigames/Slots/assets/audio/";
 
     private readonly Dictionary<Sfx, Sound> _sounds = new();
