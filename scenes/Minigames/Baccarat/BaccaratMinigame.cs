@@ -161,57 +161,36 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
     private void LoadAudio()
     {
         if (_audioLoaded || !Raylib.IsAudioDeviceReady()) return;
-        try
-        {
-            _sndCard = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_card.wav");
-            _sndChip = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_chip.wav");
-            _sndWin = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_win.wav");
-            _sndBigWin = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_bigwin.wav");
-            _sndTie = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_tie.wav");
-            _sndLoss = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_loss.wav");
-            _sndShuffle = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_shuffle.wav");
-            _sndError = LoadSoundSafe("scenes/Minigames/Baccarat/assets/audio/sfx_error.wav");
-            _audioLoaded = true;
-        }
-        catch
-        {
-            _audioLoaded = false;
-        }
+
+        _sndCard = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_card.wav");
+        _sndChip = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_chip.wav");
+        _sndWin = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_win.wav");
+        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_bigwin.wav");
+        _sndTie = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_tie.wav");
+        _sndLoss = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_loss.wav");
+        _sndShuffle = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_shuffle.wav");
+        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_error.wav");
+        _audioLoaded = true;
     }
 
     private void UnloadAudio()
     {
         if (!_audioLoaded) return;
-        UnloadSoundSafe(_sndCard);
-        UnloadSoundSafe(_sndChip);
-        UnloadSoundSafe(_sndWin);
-        UnloadSoundSafe(_sndBigWin);
-        UnloadSoundSafe(_sndTie);
-        UnloadSoundSafe(_sndLoss);
-        UnloadSoundSafe(_sndShuffle);
-        UnloadSoundSafe(_sndError);
+        CasinoSfx.UnloadSound(ref _sndCard);
+        CasinoSfx.UnloadSound(ref _sndChip);
+        CasinoSfx.UnloadSound(ref _sndWin);
+        CasinoSfx.UnloadSound(ref _sndBigWin);
+        CasinoSfx.UnloadSound(ref _sndTie);
+        CasinoSfx.UnloadSound(ref _sndLoss);
+        CasinoSfx.UnloadSound(ref _sndShuffle);
+        CasinoSfx.UnloadSound(ref _sndError);
         _audioLoaded = false;
-    }
-
-    private static Sound LoadSoundSafe(string relativePath)
-    {
-        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
-        if (!File.Exists(path)) path = Path.Combine(Directory.GetCurrentDirectory(), relativePath);
-        if (!File.Exists(path)) return default;
-        return Raylib.LoadSound(path);
-    }
-
-    private static void UnloadSoundSafe(Sound snd)
-    {
-        if (snd.FrameCount > 0) Raylib.UnloadSound(snd);
     }
 
     private void PlaySnd(Sound snd, float volume = 0.7f, float pitch = 1f)
     {
-        if (!_audioLoaded || snd.FrameCount == 0) return;
-        Raylib.SetSoundVolume(snd, volume);
-        Raylib.SetSoundPitch(snd, pitch);
-        Raylib.PlaySound(snd);
+        if (!_audioLoaded) return;
+        CasinoSfx.PlaySound(snd, volume, pitch);
     }
 
     private static Rectangle GetSpotRect(BaccaratBetSpot spot) => spot switch

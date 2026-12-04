@@ -10,21 +10,21 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private const decimal MinimumBet = 1m;
     private const decimal DefaultStartingBet = 10m;
 
-    // Viewport coordinates (1920 x 1080)
+    // Viewport coordinates (1920 x 1080) - 2-column wireframe layout
     private const float ArenaX = 75f;
-    private const float ArenaY = 165f;
-    private const float ArenaWidth = 1770f;
-    private const float ArenaHeight = 630f;
+    private const float ArenaY = 105f;
+    private const float ArenaWidth = 1210f;
+    private const float ArenaHeight = 615f;
 
     private readonly CurrencyManager _currency;
     private readonly Random _rand = new();
 
     // Textures
+    private Texture2D _texBg;
     private Texture2D _texPlane;
     private Texture2D _texPropeller;
     private Texture2D _texSmoke;
-    private Texture2D _texBtnLaunch;
-    private Texture2D _texBtnCashout;
+    private Texture2D _texBtnAction;
 
     // Audio SFX
     private Sound _sndPropeller;
@@ -63,8 +63,11 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private bool _autoCashoutEnabled = false;
     private decimal _autoCashoutTarget = 2.00m;
 
-    // History Strip (Last 8 rounds)
+    // History Strip (Last 8 rounds) & Session Stats
     private readonly List<decimal> _history = [1.84m, 1.00m, 3.42m, 1.25m, 12.50m, 1.10m, 2.05m];
+    private int _roundsPlayed;
+    private decimal _bestWinMultiplier;
+    private decimal _netProfit;
 
     // Visual FX & Animation
     private float _propellerAngle;
@@ -88,32 +91,42 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
     private void LoadAssets()
     {
+        _texBg = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
         _texPlane = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/plane.png");
         _texPropeller = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/propeller.png");
         _texSmoke = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/smoke_particle.png");
-        _texBtnLaunch = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/btn_launch.png");
-        _texBtnCashout = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/btn_cashout.png");
+        _texBtnAction = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/btn_crash_action.png");
 
-        if (Raylib.IsAudioDeviceReady())
-        {
-            try
-            {
-                _sndPropeller = Raylib.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_propeller.wav");
-                _sndTakeoff = Raylib.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_takeoff.wav");
-                _sndCashout = Raylib.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_cashout.wav");
-                _sndCrash = Raylib.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_crash.wav");
-                _sndError = Raylib.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_error.wav");
-                _isAudioLoaded = true;
-            }
-            catch
-            {
-                _isAudioLoaded = false;
-            }
-        }
+        LoadAudio();
+    }
+
+    private void LoadAudio()
+    {
+        if (_isAudioLoaded || !Raylib.IsAudioDeviceReady()) return;
+
+        _sndPropeller = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_propeller.wav");
+        _sndTakeoff = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_takeoff.wav");
+        _sndCashout = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_cashout.wav");
+        _sndCrash = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_crash.wav");
+        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_error.wav");
+        _isAudioLoaded = true;
+    }
+
+    private void UnloadAudio()
+    {
+        if (!_isAudioLoaded) return;
+
+        CasinoSfx.UnloadSound(ref _sndPropeller);
+        CasinoSfx.UnloadSound(ref _sndTakeoff);
+        CasinoSfx.UnloadSound(ref _sndCashout);
+        CasinoSfx.UnloadSound(ref _sndCrash);
+        CasinoSfx.UnloadSound(ref _sndError);
+        _isAudioLoaded = false;
     }
 
     public void Start()
     {
+        LoadAudio();
         IsFinished = false;
         WantsDeposit = false;
         _showOutOfCoinsModal = false;
@@ -135,6 +148,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         IsFinished = true;
         StopEngineAudio();
         _particles.Clear();
+        UnloadAudio();
     }
 
     private void ResetPlaneToRunway()
@@ -148,16 +162,14 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private void PlaySnd(Sound sound, float volume = 1f, float pitch = 1f)
     {
         if (!_isAudioLoaded) return;
-        Raylib.SetSoundVolume(sound, volume);
-        Raylib.SetSoundPitch(sound, pitch);
-        Raylib.PlaySound(sound);
+        CasinoSfx.PlaySound(sound, volume, pitch);
     }
 
     private void StopEngineAudio()
     {
-        if (_isAudioLoaded && Raylib.IsSoundPlaying(_sndPropeller))
+        if (_isAudioLoaded)
         {
-            Raylib.StopSound(_sndPropeller);
+            CasinoSfx.StopSound(_sndPropeller);
         }
     }
 
@@ -260,6 +272,8 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
         _hasActiveBet = true;
         _hasCashedOut = false;
+        _roundsPlayed++;
+        _netProfit -= _bet;
         _roundWinnings = 0m;
         _cashedOutMultiplier = 1.00m;
         _multiplier = 1.00m;
@@ -397,6 +411,11 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         _cashedOutMultiplier = _multiplier;
         _roundWinnings = decimal.Round(_bet * _cashedOutMultiplier, 2);
         _currency.Add(_roundWinnings);
+        _netProfit += _roundWinnings;
+        if (_cashedOutMultiplier > _bestWinMultiplier)
+        {
+            _bestWinMultiplier = _cashedOutMultiplier;
+        }
         _lastRoundOutcomeText = $"LAST WIN: +{_roundWinnings:N2} ({_cashedOutMultiplier:0.00}x)";
         _lastRoundOutcomeColor = Color.Lime;
 
@@ -465,31 +484,34 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         // Plane rests in crashed state until player clicks BET or changes bet
     }
 
-    // ==================== DASHBOARD UI LAYOUT CONSTANTS (Single Source of Truth) ====================
-    private static readonly Rectangle DashRect = new(ArenaX, 818, ArenaWidth, 232);
+    // ==================== 2-COLUMN DASHBOARD LAYOUT CONSTANTS (1920 x 1080) ====================
+    // Bottom-Left: History & Statistics + Auto Cash Out
+    private static readonly Rectangle StatsAutoRect = new(75, 750, 1210, 300);
 
-    // Section 1: Bet Controls
-    private static readonly Rectangle BetMinusRect = new(113, 846, 66, 66);
-    private static readonly Rectangle BetPillRect = new(191, 846, 225, 66);
-    private static readonly Rectangle BetPlusRect = new(428, 846, 66, 66);
+    // Top-Right: Big Bet / Cash Out Action Button (Exact 530 x 500 px canvas size)
+    private static readonly Rectangle ActionBtnRect = new(1315, 105, 530, 500);
+
+    // Bottom-Right: Adjust Bet Size Card
+    private static readonly Rectangle BetDashRect = new(1315, 635, 530, 415);
+
+    private static readonly Rectangle BetMinusRect = new(1345, 696, 72, 72);
+    private static readonly Rectangle BetPillRect = new(1429, 696, 302, 72);
+    private static readonly Rectangle BetPlusRect = new(1743, 696, 72, 72);
 
     private static readonly decimal[] ChipPresets = [10m, 50m, 100m, 500m];
-    private static Rectangle GetChipRect(int index) => new(113 + index * 78, 939, 69, 48);
-    private static readonly Rectangle HalfBetRect = new(431, 939, 66, 48);
-    private static readonly Rectangle DoubleBetRect = new(506, 939, 66, 48);
-    private static readonly Rectangle MaxBetRect = new(581, 939, 78, 48);
+    private static Rectangle GetChipRect(int index) => new(1345 + index * 121f, 792, 107, 68);
+    private static readonly Rectangle HalfBetRect = new(1345, 880, 147, 68);
+    private static readonly Rectangle DoubleBetRect = new(1506.5f, 880, 147, 68);
+    private static readonly Rectangle MaxBetRect = new(1668, 880, 147, 68);
 
-    // Section 2: Big Action Button
-    private static readonly Rectangle ActionBtnRect = new(683, 843, 465, 141);
-
-    // Section 3: Auto Cashout Module
-    private static readonly Rectangle AutoToggleBtnRect = new(1178, 846, 293, 66);
-    private static readonly Rectangle AutoMinusBtnRect = new(1493, 846, 66, 66);
-    private static readonly Rectangle AutoTargetPillRect = new(1571, 846, 189, 66);
-    private static readonly Rectangle AutoPlusBtnRect = new(1772, 846, 66, 66);
+    // Bottom-Left Right Half: Auto Cashout Module
+    private static readonly Rectangle AutoToggleBtnRect = new(710, 806, 235, 68);
+    private static readonly Rectangle AutoMinusBtnRect = new(960, 806, 62, 68);
+    private static readonly Rectangle AutoTargetPillRect = new(1032, 806, 150, 68);
+    private static readonly Rectangle AutoPlusBtnRect = new(1192, 806, 62, 68);
 
     private static readonly decimal[] AutoPresets = [1.20m, 1.50m, 2.00m, 3.00m, 5.00m];
-    private static Rectangle GetAutoPresetRect(int index) => new(1178 + index * 133.5f, 939, 123, 48);
+    private static Rectangle GetAutoPresetRect(int index) => new(710 + index * 111.5f, 894, 98, 58);
 
     private void UpdateDashboardControls()
     {
@@ -590,6 +612,24 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
     public void Draw()
     {
+        if (_texBg.Id != 0)
+        {
+            NPatchInfo bgPatch = new()
+            {
+                Source = new Rectangle(0, 0, _texBg.Width, _texBg.Height),
+                Left = 12,
+                Top = 12,
+                Right = 12,
+                Bottom = 12,
+                Layout = NPatchLayout.NinePatch
+            };
+            Raylib.DrawTextureNPatch(_texBg, bgPatch, new Rectangle(0, 0, GameCanvas.Width, GameCanvas.Height), Vector2.Zero, 0f, Color.White);
+        }
+        else
+        {
+            Raylib.ClearBackground(new Color(236, 238, 242, 255));
+        }
+
         // Screen Shake calculation
         Vector2 shakeOffset = Vector2.Zero;
         if (_screenShake > 0f)
@@ -606,13 +646,10 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             IsFinished = true;
         }
 
-        // 2. Top Multiplier History Ribbon (y: 65 to 105)
-        DrawHistoryRibbon();
-
-        // 3. Main Flight Radar Viewport
+        // 2. Top-Left Flight Radar Viewport
         DrawFlightRadar(shakeOffset);
 
-        // 4. Bottom Betting Dashboard (y: 545 to 705)
+        // 3. Bottom-Left (History & Stats + Auto Cashout) & Right Column (Action Button + Adjust Bet Size)
         DrawDashboard();
 
         // 5. Out of Coins Modal Popup
@@ -622,77 +659,104 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         }
     }
 
-    private void DrawHistoryRibbon()
+    private void DrawHistoryAndStats(Color labelColor, Color orangeAccent, Color pillBg)
     {
-        Rectangle ribbonRect = new(ArenaX, 98, ArenaWidth, 57);
-        Raylib.DrawRectangleRec(ribbonRect, new Color(18, 24, 40, 220));
-        Raylib.DrawRectangleLinesEx(ribbonRect, 1.5f, new Color(255, 255, 255, 20));
+        UiFont.DrawText("HISTORY & STATISTICS", 103, 772, 16.5f, labelColor, isBold: true);
 
-        UiFont.DrawText("HISTORY", ArenaX + 24, 113, 18, Color.Gray, isBold: true);
+        // 2 rows of 4 history multiplier pills
+        const float pillW = 126f;
+        const float pillH = 44f;
+        const float gapX = 14f;
+        const float gapY = 12f;
 
-        float pillX = ArenaX + 135;
-        for (int i = 0; i < _history.Count; i++)
+        for (int i = 0; i < _history.Count && i < 8; i++)
         {
+            int col = i % 4;
+            int row = i / 4;
+            Rectangle pillRect = new(103 + col * (pillW + gapX), 806 + row * (pillH + gapY), pillW, pillH);
+
             decimal mult = _history[i];
-            Color pillBg;
+            Color bg;
+            Color border;
             Color textCol;
 
             if (mult < 2.00m)
             {
-                pillBg = new Color(30, 58, 138, 220); // Blue
-                textCol = new Color(147, 197, 253, 255);
+                bg = new Color(239, 246, 255, 255);
+                border = new Color(147, 197, 253, 255);
+                textCol = new Color(29, 78, 216, 255);
             }
             else if (mult < 10.00m)
             {
-                pillBg = new Color(107, 33, 168, 220); // Purple
-                textCol = new Color(233, 213, 255, 255);
+                bg = new Color(245, 243, 255, 255);
+                border = new Color(196, 181, 253, 255);
+                textCol = new Color(109, 40, 217, 255);
             }
             else
             {
-                pillBg = new Color(161, 98, 7, 220);  // Gold
-                textCol = new Color(254, 240, 138, 255);
+                bg = new Color(255, 243, 235, 255);
+                border = orangeAccent;
+                textCol = new Color(194, 78, 20, 255);
             }
 
-            Rectangle pillRect = new(pillX, 105, 117, 39);
-            Raylib.DrawRectangleRec(pillRect, pillBg);
-            Raylib.DrawRectangleLinesEx(pillRect, 1.5f, textCol);
+            Raylib.DrawRectangleRec(pillRect, bg);
+            Raylib.DrawRectangleLinesEx(pillRect, 1.5f, border);
             UiFont.DrawCenteredInRect($"{mult:0.00}x", pillRect, 18, textCol, isBold: true);
-
-            pillX += 129;
         }
+
+        // Session Statistics Strip (3 cards)
+        const float statW = 176f;
+        const float statH = 92f;
+        const float statGap = 14f;
+        float statY = 930f;
+
+        DrawStatBox(new Rectangle(103, statY, statW, statH), "ROUNDS", _roundsPlayed.ToString(), new Color(28, 33, 42, 255), pillBg);
+        DrawStatBox(new Rectangle(103 + statW + statGap, statY, statW, statH), "BEST WIN", _bestWinMultiplier > 0m ? $"{_bestWinMultiplier:0.00}x" : "--", orangeAccent, pillBg);
+
+        string profitText = _netProfit >= 0m ? $"+{_netProfit:N2}" : $"{_netProfit:N2}";
+        Color profitColor = _netProfit > 0m ? new Color(22, 163, 74, 255) : (_netProfit < 0m ? new Color(200, 50, 40, 255) : new Color(95, 103, 115, 255));
+        DrawStatBox(new Rectangle(103 + (statW + statGap) * 2, statY, statW, statH), "NET PROFIT", profitText, profitColor, pillBg);
+    }
+
+    private static void DrawStatBox(Rectangle rect, string title, string value, Color valueColor, Color bg)
+    {
+        Raylib.DrawRectangleRec(rect, bg);
+        Raylib.DrawRectangleLinesEx(rect, 1.5f, new Color(210, 214, 220, 255));
+        UiFont.DrawCenteredInRect(title, new Rectangle(rect.X, rect.Y + 12, rect.Width, 24), 14, new Color(110, 118, 130, 255), isBold: true);
+        UiFont.DrawCenteredInRect(value, new Rectangle(rect.X, rect.Y + 42, rect.Width, 36), 24, valueColor, isBold: true);
     }
 
     private void DrawFlightRadar(Vector2 shake)
     {
         Rectangle radarRect = new(ArenaX + shake.X, ArenaY + shake.Y, ArenaWidth, ArenaHeight);
 
-        // Radar background deep dark space/radar blue
-        Raylib.DrawRectangleRec(radarRect, new Color(11, 14, 24, 255));
-        Raylib.DrawRectangleLinesEx(radarRect, 3, new Color(255, 45, 70, 140));
+        // Clean white flight radar card matching MainMenu theme
+        Raylib.DrawRectangleRec(radarRect, Color.White);
+        Raylib.DrawRectangleLinesEx(radarRect, 2f, new Color(210, 214, 220, 255));
 
-        // Radar coordinate grid lines
+        // Subtle light-gray coordinate grid lines
+        Color gridColor = new(228, 232, 238, 255);
         for (float x = ArenaX + 150; x < ArenaX + ArenaWidth; x += 180)
         {
-            Raylib.DrawLine((int)(x + shake.X), (int)(ArenaY + shake.Y), (int)(x + shake.X), (int)(ArenaY + ArenaHeight + shake.Y), new Color(255, 255, 255, 12));
+            Raylib.DrawLine((int)(x + shake.X), (int)(ArenaY + shake.Y), (int)(x + shake.X), (int)(ArenaY + ArenaHeight + shake.Y), gridColor);
         }
         for (float y = ArenaY + 90; y < ArenaY + ArenaHeight; y += 90)
         {
-            Raylib.DrawLine((int)(ArenaX + shake.X), (int)(y + shake.Y), (int)(ArenaX + ArenaWidth + shake.X), (int)(y + shake.Y), new Color(255, 255, 255, 12));
+            Raylib.DrawLine((int)(ArenaX + shake.X), (int)(y + shake.Y), (int)(ArenaX + ArenaWidth + shake.X), (int)(y + shake.Y), gridColor);
         }
 
         // Round Outcome Summary Badge (Top-left of radar)
         if (!string.IsNullOrEmpty(_lastRoundOutcomeText))
         {
             Rectangle outcomeRect = new(ArenaX + 24 + shake.X, ArenaY + 21 + shake.Y, 420, 39);
-            Raylib.DrawRectangleRec(outcomeRect, new Color(14, 18, 30, 230));
+            Raylib.DrawRectangleRec(outcomeRect, new Color(32, 37, 46, 235));
             Raylib.DrawRectangleLinesEx(outcomeRect, 1.5f, _lastRoundOutcomeColor);
             UiFont.DrawCenteredInRect(_lastRoundOutcomeText, outcomeRect, 16.5f, _lastRoundOutcomeColor, isBold: true);
         }
 
-        // Draw curved red flight trajectory
+        // Draw curved burnt-orange flight trajectory
         if (_trailPoints.Count > 1)
         {
-            // Filled red glowing under-curve
             for (int i = 0; i < _trailPoints.Count - 1; i++)
             {
                 Vector2 p1 = _trailPoints[i] + shake;
@@ -705,11 +769,10 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
                     p2,
                     new Vector2(p2.X, bottomY)
                 ];
-                Raylib.DrawTriangle(quad[0], quad[1], quad[2], new Color(220, 20, 50, 35));
-                Raylib.DrawTriangle(quad[0], quad[2], quad[3], new Color(220, 20, 50, 35));
+                Raylib.DrawTriangle(quad[0], quad[1], quad[2], new Color(220, 102, 38, 32));
+                Raylib.DrawTriangle(quad[0], quad[2], quad[3], new Color(220, 102, 38, 32));
 
-                // Glowing flight curve line
-                Raylib.DrawLineEx(p1, p2, 6f, new Color(255, 45, 70, 255));
+                Raylib.DrawLineEx(p1, p2, 6f, new Color(220, 102, 38, 255));
             }
         }
 
@@ -766,169 +829,161 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
         if (_state == FlightState.Idle)
         {
-            UiFont.DrawCenteredInRect("1.00x", centerRect, 102, Color.Gray, isBold: true);
-            UiFont.DrawCenteredInRect("READY FOR TAKE OFF", new Rectangle(ArenaX, ArenaY + 240, ArenaWidth, 36), 24, Color.LightGray, isBold: false);
+            UiFont.DrawCenteredInRect("1.00x", centerRect, 102, new Color(110, 118, 130, 255), isBold: true);
+            UiFont.DrawCenteredInRect("READY FOR TAKE OFF", new Rectangle(ArenaX, ArenaY + 240, ArenaWidth, 36), 24, new Color(140, 148, 160, 255), isBold: false);
         }
         else if (_state == FlightState.TakingOff)
         {
-            UiFont.DrawCenteredInRect("1.00x", centerRect, 102, Color.Yellow, isBold: true);
-            UiFont.DrawCenteredInRect("STARTING ENGINES...", new Rectangle(ArenaX, ArenaY + 240, ArenaWidth, 36), 24, Color.Gold, isBold: true);
+            UiFont.DrawCenteredInRect("1.00x", centerRect, 102, new Color(220, 102, 38, 255), isBold: true);
+            UiFont.DrawCenteredInRect("STARTING ENGINES...", new Rectangle(ArenaX, ArenaY + 240, ArenaWidth, 36), 24, new Color(220, 102, 38, 255), isBold: true);
         }
         else if (_state == FlightState.InFlight)
         {
             string multText = $"{_multiplier:0.00}x";
-            UiFont.DrawCenteredInRect(multText, centerRect, 114, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect(multText, centerRect, 114, new Color(28, 33, 42, 255), isBold: true);
 
             if (_hasCashedOut)
             {
                 string wonText = $"CASHED OUT AT {_cashedOutMultiplier:0.00}x (+{_roundWinnings:N2} COINS)";
-                UiFont.DrawCenteredInRect(wonText, new Rectangle(ArenaX, ArenaY + 248, ArenaWidth, 42), 27, Color.Lime, isBold: true);
+                UiFont.DrawCenteredInRect(wonText, new Rectangle(ArenaX, ArenaY + 248, ArenaWidth, 42), 27, new Color(22, 163, 74, 255), isBold: true);
             }
         }
         else if (_state == FlightState.Crashed)
         {
-            UiFont.DrawCenteredInRect("FLEW AWAY!", centerRect, 108, new Color(255, 45, 70, 255), isBold: true);
+            UiFont.DrawCenteredInRect("FLEW AWAY!", centerRect, 108, new Color(220, 62, 38, 255), isBold: true);
             string crashResult = $"CRASHED AT {_crashPoint:0.00}x";
-            Color resColor = _hasCashedOut ? Color.Lime : new Color(255, 120, 140, 255);
+            Color resColor = _hasCashedOut ? new Color(22, 163, 74, 255) : new Color(195, 50, 40, 255);
             UiFont.DrawCenteredInRect(crashResult, new Rectangle(ArenaX, ArenaY + 248, ArenaWidth, 42), 27, resColor, isBold: true);
+        }
+    }
+
+    private static Rectangle DrawOrangeButton(Rectangle rect, string label, float fontSize, bool active = false)
+    {
+        bool hovered = UiImageButton.IsHovered(rect);
+        Rectangle drawRect = hovered ? new Rectangle(rect.X - 3f, rect.Y - 4f, rect.Width + 6f, rect.Height + 8f) : rect;
+        Color tint = hovered ? new Color(210, 210, 210, 255) : Color.White;
+
+        UiButton.DrawNinePatch(drawRect, tint, borderColor: active ? new Color(255, 220, 140, 255) : null, borderThickness: 3f);
+        if (!string.IsNullOrEmpty(label))
+        {
+            UiFont.DrawCenteredInRect(label, drawRect, fontSize, Color.White, isBold: true);
+        }
+        return drawRect;
+    }
+
+    private void DrawActionButton()
+    {
+        bool canLaunch = _state == FlightState.Idle || _state == FlightState.Crashed;
+        bool canCashOut = _state == FlightState.InFlight && _hasActiveBet && !_hasCashedOut;
+        bool interactive = canLaunch || canCashOut;
+
+        bool hovered = interactive && UiImageButton.IsHovered(ActionBtnRect);
+        Rectangle drawRect = hovered
+            ? new Rectangle(ActionBtnRect.X - 3f, ActionBtnRect.Y - 4f, ActionBtnRect.Width + 6f, ActionBtnRect.Height + 8f)
+            : ActionBtnRect;
+
+        Color tint = !interactive
+            ? new Color(175, 180, 188, 255)
+            : (hovered ? new Color(210, 210, 210, 255) : Color.White);
+
+        if (_texBtnAction.Id != 0)
+        {
+            Rectangle src = new(0, 0, _texBtnAction.Width, _texBtnAction.Height);
+            Raylib.DrawTexturePro(_texBtnAction, src, drawRect, Vector2.Zero, 0f, tint);
+        }
+        else
+        {
+            UiButton.DrawNinePatch(drawRect, tint);
+        }
+
+        if (canLaunch)
+        {
+            UiFont.DrawCenteredInRect("BET", new Rectangle(drawRect.X, drawRect.Y + 150, drawRect.Width, 80), 64, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect($"{_bet:N2} COINS", new Rectangle(drawRect.X, drawRect.Y + 245, drawRect.Width, 48), 30, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect("[SPACE] LAUNCH", new Rectangle(drawRect.X, drawRect.Y + 335, drawRect.Width, 32), 18, new Color(255, 255, 255, 215), isBold: false);
+        }
+        else if (canCashOut)
+        {
+            decimal liveWin = decimal.Round(_bet * _multiplier, 2);
+            UiFont.DrawCenteredInRect("CASH OUT", new Rectangle(drawRect.X, drawRect.Y + 150, drawRect.Width, 80), 54, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect($"{liveWin:N2} COINS", new Rectangle(drawRect.X, drawRect.Y + 245, drawRect.Width, 48), 32, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect("[SPACE] CASH OUT", new Rectangle(drawRect.X, drawRect.Y + 335, drawRect.Width, 32), 18, new Color(255, 255, 255, 215), isBold: false);
+        }
+        else
+        {
+            string statusStr = _hasCashedOut ? "CASHED OUT" : "IN FLIGHT";
+            UiFont.DrawCenteredInRect(statusStr, drawRect, 42, Color.White, isBold: true);
         }
     }
 
     private void DrawDashboard()
     {
-        // Dashboard Base Plate
-        Raylib.DrawRectangleRec(DashRect, new Color(19, 25, 40, 255));
-        Raylib.DrawRectangleLinesEx(DashRect, 3, new Color(255, 255, 255, 25));
+        Color labelColor = new(95, 103, 115, 255);
+        Color orangeAccent = new(220, 102, 38, 255);
+        Color pillBg = new(245, 247, 250, 255);
 
-        // ==================== SECTION 1: BETTING CONTROLS ====================
-        UiFont.DrawText("BET AMOUNT", 113, 822, 16.5f, Color.Gray, isBold: true);
+        // 1. Top-Right: Big Bet / Cash Out Button
+        DrawActionButton();
 
-        // Minus Button
-        bool minusHov = UiImageButton.IsHovered(BetMinusRect);
-        Raylib.DrawRectangleRec(BetMinusRect, new Color(30, 40, 60, 255));
-        Raylib.DrawRectangleLinesEx(BetMinusRect, 1.5f, minusHov ? Color.Gold : Color.LightGray);
-        UiFont.DrawCenteredInRect("-", BetMinusRect, 33, Color.White, isBold: true);
+        // 2. Bottom-Left Card: History & Statistics (Left Half) + Auto Cash Out (Right Half)
+        Raylib.DrawRectangleRec(StatsAutoRect, Color.White);
+        Raylib.DrawRectangleLinesEx(StatsAutoRect, 2f, new Color(210, 214, 220, 255));
+        Raylib.DrawLine(680, (int)StatsAutoRect.Y + 20, 680, (int)(StatsAutoRect.Y + StatsAutoRect.Height) - 20, new Color(224, 228, 234, 255));
 
-        // Bet Amount Pill
-        Raylib.DrawRectangleRec(BetPillRect, new Color(12, 16, 26, 255));
-        Raylib.DrawRectangleLinesEx(BetPillRect, 1.5f, Color.Gold);
-        UiFont.DrawCenteredInRect($"{_bet:N2}", BetPillRect, 27, Color.Gold, isBold: true);
+        DrawHistoryAndStats(labelColor, orangeAccent, pillBg);
 
-        // Plus Button
-        bool plusHov = UiImageButton.IsHovered(BetPlusRect);
-        Raylib.DrawRectangleRec(BetPlusRect, new Color(30, 40, 60, 255));
-        Raylib.DrawRectangleLinesEx(BetPlusRect, 1.5f, plusHov ? Color.Gold : Color.LightGray);
-        UiFont.DrawCenteredInRect("+", BetPlusRect, 33, Color.White, isBold: true);
+        // Bottom-Left Right Half: Auto-Cashout Module
+        UiFont.DrawText("AUTO CASHOUT", 710, 772, 16.5f, labelColor, isBold: true);
 
-        // Chip Presets: 10, 50, 100, 500
-        for (int i = 0; i < ChipPresets.Length; i++)
-        {
-            Rectangle chipRect = GetChipRect(i);
-            bool chipHov = UiImageButton.IsHovered(chipRect);
-            Raylib.DrawRectangleRec(chipRect, new Color(26, 34, 52, 255));
-            Raylib.DrawRectangleLinesEx(chipRect, 1.5f, chipHov ? Color.Gold : new Color(255, 255, 255, 30));
-            UiFont.DrawCenteredInRect($"{ChipPresets[i]:0}", chipRect, 16.5f, chipHov ? Color.Gold : Color.LightGray, isBold: true);
-        }
+        Rectangle drawToggle = DrawOrangeButton(AutoToggleBtnRect, "", 0, active: _autoCashoutEnabled);
+        UiFont.DrawText("AUTO CASH", drawToggle.X + 18, drawToggle.Y + 22, 18, Color.White, isBold: true);
 
-        // Modifiers: 1/2, 2X, MAX
-        bool halfHov = UiImageButton.IsHovered(HalfBetRect);
-        Raylib.DrawRectangleRec(HalfBetRect, new Color(26, 34, 52, 255));
-        Raylib.DrawRectangleLinesEx(HalfBetRect, 1.5f, halfHov ? Color.Gold : new Color(255, 255, 255, 30));
-        UiFont.DrawCenteredInRect("1/2", HalfBetRect, 16.5f, halfHov ? Color.Gold : Color.LightGray, isBold: true);
-
-        bool doubleHov = UiImageButton.IsHovered(DoubleBetRect);
-        Raylib.DrawRectangleRec(DoubleBetRect, new Color(26, 34, 52, 255));
-        Raylib.DrawRectangleLinesEx(DoubleBetRect, 1.5f, doubleHov ? Color.Gold : new Color(255, 255, 255, 30));
-        UiFont.DrawCenteredInRect("2X", DoubleBetRect, 16.5f, doubleHov ? Color.Gold : Color.LightGray, isBold: true);
-
-        bool maxHov = UiImageButton.IsHovered(MaxBetRect);
-        Color maxBg = _isMaxBet ? new Color(36, 48, 72, 255) : new Color(26, 34, 52, 255);
-        Raylib.DrawRectangleRec(MaxBetRect, maxBg);
-        Raylib.DrawRectangleLinesEx(MaxBetRect, _isMaxBet ? 3 : 1.5f, _isMaxBet ? Color.Lime : (maxHov ? Color.Yellow : Color.Gold));
-        UiFont.DrawCenteredInRect("MAX", MaxBetRect, 16.5f, _isMaxBet ? Color.Lime : Color.Gold, isBold: true);
-
-        // ==================== SECTION 2: BIG ACTION BUTTON ====================
-        if (_state == FlightState.Idle || _state == FlightState.Crashed)
-        {
-            // Green "BET / LAUNCH" button
-            UiImageButton.Draw(_texBtnLaunch, ActionBtnRect);
-            UiFont.DrawCenteredInRect("BET", new Rectangle(ActionBtnRect.X, ActionBtnRect.Y + 24, ActionBtnRect.Width, 48), 39, Color.White, isBold: true);
-            UiFont.DrawCenteredInRect($"{_bet:N2} COINS", new Rectangle(ActionBtnRect.X, ActionBtnRect.Y + 78, ActionBtnRect.Width, 36), 24, new Color(200, 255, 210, 255), isBold: true);
-        }
-        else if (_state == FlightState.InFlight && _hasActiveBet && !_hasCashedOut)
-        {
-            // Amber Gold "CASH OUT" button with live winnings
-            UiImageButton.Draw(_texBtnCashout, ActionBtnRect);
-            decimal liveWin = decimal.Round(_bet * _multiplier, 2);
-            UiFont.DrawCenteredInRect("CASH OUT", new Rectangle(ActionBtnRect.X, ActionBtnRect.Y + 24, ActionBtnRect.Width, 48), 39, Color.White, isBold: true);
-            UiFont.DrawCenteredInRect($"{liveWin:N2} COINS", new Rectangle(ActionBtnRect.X, ActionBtnRect.Y + 78, ActionBtnRect.Width, 36), 27, Color.Yellow, isBold: true);
-        }
-        else
-        {
-            // Waiting / Cashed Out / Watching
-            Raylib.DrawRectangleRec(ActionBtnRect, new Color(35, 45, 65, 255));
-            Raylib.DrawRectangleLinesEx(ActionBtnRect, 1.5f, Color.Gray);
-            string statusStr = _hasCashedOut ? "CASHED OUT" : "IN FLIGHT";
-            Color col = _hasCashedOut ? Color.Lime : Color.Gray;
-            UiFont.DrawCenteredInRect(statusStr, ActionBtnRect, 33, col, isBold: true);
-        }
-
-        // Keyboard Spacebar Shortcut Helper Tooltip
-        UiFont.DrawCenteredInRect("[SPACE] LAUNCH / CASH OUT", new Rectangle(ActionBtnRect.X, ActionBtnRect.Y + ActionBtnRect.Height + 8, ActionBtnRect.Width, 24), 15, new Color(140, 160, 195, 200), isBold: false);
-
-        // ==================== SECTION 3: AUTO-CASHOUT MODULE ====================
-        UiFont.DrawText("AUTO CASHOUT", 1178, 822, 16.5f, Color.Gray, isBold: true);
-
-        // Prominent Dedicated Toggle Switch Button (Like Slots Auto/Turbo toggle)
-        bool toggleHovered = UiImageButton.IsHovered(AutoToggleBtnRect);
-        Color toggleBg = _autoCashoutEnabled ? new Color(18, 38, 28, 255) : new Color(24, 30, 46, 255);
-        Color toggleBorder = _autoCashoutEnabled ? Color.Lime : (toggleHovered ? Color.Gold : new Color(255, 255, 255, 40));
-        Raylib.DrawRectangleRec(AutoToggleBtnRect, toggleBg);
-        Raylib.DrawRectangleLinesEx(AutoToggleBtnRect, _autoCashoutEnabled ? 3 : 1.5f, toggleBorder);
-
-        Color toggleTextColor = _autoCashoutEnabled ? Color.White : Color.LightGray;
-        UiFont.DrawText("AUTO CASH", AutoToggleBtnRect.X + 21, AutoToggleBtnRect.Y + 21, 19.5f, toggleTextColor, isBold: true);
-
-        // State Badge [ ON ] / [ OFF ]
-        Rectangle badgeRect = new(AutoToggleBtnRect.X + AutoToggleBtnRect.Width - 99, AutoToggleBtnRect.Y + 12, 81, 42);
-        Color badgeBg = _autoCashoutEnabled ? new Color(22, 163, 74, 255) : new Color(42, 50, 68, 255);
-        Color badgeText = _autoCashoutEnabled ? Color.White : Color.Gray;
+        Rectangle badgeRect = new(drawToggle.X + drawToggle.Width - 76, drawToggle.Y + 13, 62, 42);
+        Color badgeBg = _autoCashoutEnabled ? new Color(22, 163, 74, 255) : new Color(65, 72, 85, 255);
         Raylib.DrawRectangleRec(badgeRect, badgeBg);
-        Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, _autoCashoutEnabled ? Color.Lime : Color.Gray);
-        UiFont.DrawCenteredInRect(_autoCashoutEnabled ? "ON" : "OFF", badgeRect, 19.5f, badgeText, isBold: true);
+        Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, Color.White);
+        UiFont.DrawCenteredInRect(_autoCashoutEnabled ? "ON" : "OFF", badgeRect, 18, Color.White, isBold: true);
 
-        // Multiplier Adjust Stepper: [-]  [ 2.00x ]  [+]
-        bool autoMinusHov = UiImageButton.IsHovered(AutoMinusBtnRect);
-        Raylib.DrawRectangleRec(AutoMinusBtnRect, new Color(30, 40, 60, 255));
-        Raylib.DrawRectangleLinesEx(AutoMinusBtnRect, 1.5f, autoMinusHov ? Color.Gold : Color.LightGray);
-        UiFont.DrawCenteredInRect("-", AutoMinusBtnRect, 33, Color.White, isBold: true);
+        DrawOrangeButton(AutoMinusBtnRect, "-", 33);
 
-        bool pillHov = UiImageButton.IsHovered(AutoTargetPillRect);
-        Raylib.DrawRectangleRec(AutoTargetPillRect, new Color(12, 16, 26, 255));
-        Color pillBorder = _autoCashoutEnabled ? Color.Lime : (pillHov ? Color.Gold : Color.LightGray);
-        Raylib.DrawRectangleLinesEx(AutoTargetPillRect, _autoCashoutEnabled ? 3 : 1.5f, pillBorder);
-        UiFont.DrawCenteredInRect($"{_autoCashoutTarget:0.00}x", AutoTargetPillRect, 27, Color.Gold, isBold: true);
+        Raylib.DrawRectangleRec(AutoTargetPillRect, pillBg);
+        Color pillBorder = _autoCashoutEnabled ? new Color(22, 163, 74, 255) : orangeAccent;
+        Raylib.DrawRectangleLinesEx(AutoTargetPillRect, _autoCashoutEnabled ? 2.5f : 2f, pillBorder);
+        UiFont.DrawCenteredInRect($"{_autoCashoutTarget:0.00}x", AutoTargetPillRect, 26, orangeAccent, isBold: true);
 
-        bool autoPlusHov = UiImageButton.IsHovered(AutoPlusBtnRect);
-        Raylib.DrawRectangleRec(AutoPlusBtnRect, new Color(30, 40, 60, 255));
-        Raylib.DrawRectangleLinesEx(AutoPlusBtnRect, 1.5f, autoPlusHov ? Color.Gold : Color.LightGray);
-        UiFont.DrawCenteredInRect("+", AutoPlusBtnRect, 33, Color.White, isBold: true);
+        DrawOrangeButton(AutoPlusBtnRect, "+", 33);
 
-        // Preset Target Pills: 1.20x, 1.50x, 2.00x, 3.00x, 5.00x
         for (int i = 0; i < AutoPresets.Length; i++)
         {
-            Rectangle prRect = GetAutoPresetRect(i);
-            bool isCurrent = _autoCashoutTarget == AutoPresets[i];
-            bool prHov = UiImageButton.IsHovered(prRect);
-
-            Color prBg = isCurrent ? new Color(36, 48, 72, 255) : new Color(26, 34, 52, 255);
-            Color prBorder = isCurrent ? Color.Gold : (prHov ? Color.Yellow : new Color(255, 255, 255, 30));
-            Color prText = isCurrent ? Color.Gold : (prHov ? Color.White : Color.LightGray);
-
-            Raylib.DrawRectangleRec(prRect, prBg);
-            Raylib.DrawRectangleLinesEx(prRect, isCurrent ? 3 : 1.5f, prBorder);
-            UiFont.DrawCenteredInRect($"{AutoPresets[i]:0.00}x", prRect, 18, prText, isBold: true);
+            DrawOrangeButton(GetAutoPresetRect(i), $"{AutoPresets[i]:0.00}x", 17, active: _autoCashoutTarget == AutoPresets[i]);
         }
+
+        UiFont.DrawText("Auto-cashes out once multiplier hits target.", 710, 976, 15, new Color(130, 138, 150, 255), isBold: false);
+
+        // 3. Bottom-Right Card: Adjust Bet Size
+        Raylib.DrawRectangleRec(BetDashRect, Color.White);
+        Raylib.DrawRectangleLinesEx(BetDashRect, 2f, new Color(210, 214, 220, 255));
+
+        UiFont.DrawText("ADJUST BET SIZE", 1345, 660, 16.5f, labelColor, isBold: true);
+
+        DrawOrangeButton(BetMinusRect, "-", 34);
+
+        Raylib.DrawRectangleRec(BetPillRect, pillBg);
+        Raylib.DrawRectangleLinesEx(BetPillRect, 2f, orangeAccent);
+        UiFont.DrawCenteredInRect($"{_bet:N2}", BetPillRect, 28, orangeAccent, isBold: true);
+
+        DrawOrangeButton(BetPlusRect, "+", 34);
+
+        for (int i = 0; i < ChipPresets.Length; i++)
+        {
+            DrawOrangeButton(GetChipRect(i), $"{ChipPresets[i]:0}", 18);
+        }
+
+        DrawOrangeButton(HalfBetRect, "1/2", 18);
+        DrawOrangeButton(DoubleBetRect, "2X", 18);
+        DrawOrangeButton(MaxBetRect, "MAX", 18, active: _isMaxBet);
+
+        UiFont.DrawCenteredInRect("MIN BET: 1.00  |  MAX MULT: 100.00x", new Rectangle(BetDashRect.X, 982, BetDashRect.Width, 26), 15, new Color(130, 138, 150, 255), isBold: false);
     }
 }
 

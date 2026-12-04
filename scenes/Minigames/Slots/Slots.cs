@@ -36,12 +36,24 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 {
     public const int Cols = 6;
     public const int Rows = 5;
-    private const float CellSize = 126f;
-    private const float CellGap = 12f;
+    private const float CellSize = 136f;
+    private const float CellGap = 14f;
 
-    // Grid Coordinates
-    public const float GridStartX = 552f;
-    public const float GridStartY = 120f;
+    // Grid Coordinates (Centered inside 1210 x 945 Slots Window)
+    public const float GridStartX = 237f;
+    public const float GridStartY = 242f;
+
+    // 2-Column Wireframe Layout Constants (1920 x 1080)
+    private static readonly Rectangle SlotsWindowRect = new(75, 105, 1210, 945);
+    private static readonly Rectangle SpinBtnRect = new(1405, 105, 350, 350);
+    private static readonly Rectangle ControlCardRect = new(1315, 485, 530, 565);
+
+    private static readonly Rectangle TurboBtnRect = new(1345, 540, 225, 72);
+    private static readonly Rectangle AutoBtnRect = new(1590, 540, 225, 72);
+    private static readonly Rectangle BetMinusRect = new(1345, 674, 72, 72);
+    private static readonly Rectangle BetPillRect = new(1429, 674, 302, 72);
+    private static readonly Rectangle BetPlusRect = new(1743, 674, 72, 72);
+    private static Rectangle GetBetPresetRect(int index) => new(1345 + (index % 3) * 161.5f, 772 + (index / 3) * 74f, 147, 62);
 
     private readonly CurrencyManager _currency;
     private readonly Random _rand = new();
@@ -49,11 +61,8 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     // Textures
     private readonly Dictionary<SlotSymbolType, Texture2D> _symbolTextures = [];
+    private Texture2D _texBg;
     private Texture2D _texBtnSpin;
-    private Texture2D _texBtnMinus;
-    private Texture2D _texBtnPlus;
-    private Texture2D _texBtnAuto;
-    private Texture2D _texBtnTurbo;
     private Texture2D _texBannerBigWin;
     private Texture2D _texBannerMegaWin;
     private Texture2D _texBannerSensational;
@@ -181,48 +190,57 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         _symbolTextures[SlotSymbolType.Bomb] = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/sym_bomb.png");
         _symbolTextures[SlotSymbolType.Scatter] = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/sym_scatter.png");
 
-        _texBtnSpin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_spin.png");
-        _texBtnMinus = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_minus.png");
-        _texBtnPlus = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_plus.png");
-        _texBtnAuto = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_auto.png");
-        _texBtnTurbo = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_turbo.png");
+        _texBg = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
+        _texBtnSpin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/btn_slots_spin.png");
 
         _texBannerBigWin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_bigwin.png");
         _texBannerMegaWin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_megawin.png");
         _texBannerSensational = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_sensational.png");
 
-        if (Raylib.IsAudioDeviceReady())
-        {
-            try
-            {
-                _sndSpin = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_spin.wav");
-                _sndReelDrop = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_reel_drop.wav");
-                _sndMatchPop = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_match_pop.wav");
-                _sndTumble = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_tumble.wav");
-                _sndBombExplode = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bomb_explode.wav");
-                _sndWinChime = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_win_chime.wav");
-                _sndBigWin = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bigwin.wav");
-                _sndUiClick = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_ui_click.wav");
-                _sndError = Raylib.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_error.wav");
-                _isAudioLoaded = true;
-            }
-            catch
-            {
-                _isAudioLoaded = false;
-            }
-        }
+        LoadAudio();
+    }
+
+    private void LoadAudio()
+    {
+        if (_isAudioLoaded || !Raylib.IsAudioDeviceReady()) return;
+
+        _sndSpin = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_spin.wav");
+        _sndReelDrop = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_reel_drop.wav");
+        _sndMatchPop = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_match_pop.wav");
+        _sndTumble = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_tumble.wav");
+        _sndBombExplode = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bomb_explode.wav");
+        _sndWinChime = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_win_chime.wav");
+        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bigwin.wav");
+        _sndUiClick = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_ui_click.wav");
+        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_error.wav");
+        _isAudioLoaded = true;
+    }
+
+    private void UnloadAudio()
+    {
+        if (!_isAudioLoaded) return;
+
+        CasinoSfx.UnloadSound(ref _sndSpin);
+        CasinoSfx.UnloadSound(ref _sndReelDrop);
+        CasinoSfx.UnloadSound(ref _sndMatchPop);
+        CasinoSfx.UnloadSound(ref _sndTumble);
+        CasinoSfx.UnloadSound(ref _sndBombExplode);
+        CasinoSfx.UnloadSound(ref _sndWinChime);
+        CasinoSfx.UnloadSound(ref _sndBigWin);
+        CasinoSfx.UnloadSound(ref _sndUiClick);
+        CasinoSfx.UnloadSound(ref _sndError);
+        _isAudioLoaded = false;
     }
 
     private void PlaySnd(Sound sound, float volume = 1f, float pitch = 1f)
     {
         if (!_isAudioLoaded) return;
-        Raylib.SetSoundVolume(sound, volume);
-        Raylib.SetSoundPitch(sound, pitch);
-        Raylib.PlaySound(sound);
+        CasinoSfx.PlaySound(sound, volume, pitch);
     }
 
     public void Start()
     {
+        LoadAudio();
         IsFinished = false;
         WantsDeposit = false;
         _showOutOfCoinsModal = false;
@@ -240,11 +258,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         IsFinished = true;
         _autoSpin = false;
         _fx.Clear();
-        if (_isAudioLoaded)
-        {
-            if (Raylib.IsSoundPlaying(_sndSpin)) Raylib.StopSound(_sndSpin);
-            if (Raylib.IsSoundPlaying(_sndBigWin)) Raylib.StopSound(_sndBigWin);
-        }
+        UnloadAudio();
     }
 
     private SlotSymbolType GetRandomSymbol(bool isTumble = false, int combo = 1)
@@ -356,17 +370,13 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
 
         // Global UI Toggles (Can be clicked at ANY time, even while spinning/tumbling!)
-        Rectangle autoRect = new(905, 625, 84, 36);
-        Rectangle spinRect = new(1015, 595, 96, 96);
-        Rectangle turboRect = new(810, 625, 84, 36);
-
-        if (UiImageButton.WasClicked(turboRect))
+        if (UiImageButton.WasClicked(TurboBtnRect))
         {
             _turboMode = !_turboMode;
             PlaySnd(_sndUiClick, 0.65f);
         }
 
-        if (UiImageButton.WasClicked(autoRect))
+        if (UiImageButton.WasClicked(AutoBtnRect))
         {
             _autoSpin = !_autoSpin;
             PlaySnd(_sndUiClick, 0.65f);
@@ -375,7 +385,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                 TryTriggerSpin();
             }
         }
-        else if (_autoSpin && UiImageButton.WasClicked(spinRect))
+        else if (_autoSpin && UiImageButton.WasClicked(SpinBtnRect))
         {
             // Clicking STOP while Auto is running immediately stops Auto!
             _autoSpin = false;
@@ -423,15 +433,13 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
 
         // Manual Spin Button (when auto is not active)
-        Rectangle spinRect = new(1523, 893, 144, 144);
-        if (!_autoSpin && (UiImageButton.WasClicked(spinRect) || Raylib.IsKeyPressed(KeyboardKey.Space)))
+        if (!_autoSpin && (UiImageButton.WasClicked(SpinBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Space)))
         {
             TryTriggerSpin();
         }
 
         // Bet Minus
-        Rectangle minusRect = new(263, 930, 69, 69);
-        if (UiImageButton.WasClicked(minusRect))
+        if (UiImageButton.WasClicked(BetMinusRect))
         {
             if (_betIndex > 0)
             {
@@ -441,12 +449,21 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
 
         // Bet Plus
-        Rectangle plusRect = new(518, 930, 69, 69);
-        if (UiImageButton.WasClicked(plusRect))
+        if (UiImageButton.WasClicked(BetPlusRect))
         {
             if (_betIndex < BetPresets.Length - 1)
             {
                 _betIndex++;
+                PlaySnd(_sndUiClick, 0.65f);
+            }
+        }
+
+        // Quick Bet Presets
+        for (int i = 0; i < BetPresets.Length; i++)
+        {
+            if (UiImageButton.WasClicked(GetBetPresetRect(i)))
+            {
+                _betIndex = i;
                 PlaySnd(_sndUiClick, 0.65f);
             }
         }
@@ -878,28 +895,49 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     public void Draw()
     {
+        if (_texBg.Id != 0)
+        {
+            NPatchInfo bgPatch = new()
+            {
+                Source = new Rectangle(0, 0, _texBg.Width, _texBg.Height),
+                Left = 12,
+                Top = 12,
+                Right = 12,
+                Bottom = 12,
+                Layout = NPatchLayout.NinePatch
+            };
+            Raylib.DrawTextureNPatch(_texBg, bgPatch, new Rectangle(0, 0, GameCanvas.Width, GameCanvas.Height), Vector2.Zero, 0f, Color.White);
+        }
+        else
+        {
+            Raylib.ClearBackground(new Color(236, 238, 242, 255));
+        }
+
         // Screen Shake offset
         Vector2 shake = _fx.ShakeOffset;
 
         // 1. Casino Header
-        if (BingoPlusHeader.Draw("NEON BONANZA SLOTS", _currency, allowEscape: !_showOutOfCoinsModal))
+        if (BingoPlusHeader.Draw("CANDY BONANZA SLOTS", _currency, allowEscape: !_showOutOfCoinsModal))
         {
             IsFinished = true;
         }
 
-        // 2. Machine Outer Cabinet (y: 102 to 855)
-        Rectangle cabinetRect = new(GridStartX - 42 + shake.X, GridStartY - 18 + shake.Y, 900, 720);
-        Raylib.DrawRectangleRec(cabinetRect, new Color(18, 24, 40, 240));
-        Raylib.DrawRectangleLinesEx(cabinetRect, 4.5f, new Color(255, 180, 0, 180));
+        // 2. Left Column: Full-Height Slots Window Card
+        Rectangle cabinetRect = new(SlotsWindowRect.X + shake.X, SlotsWindowRect.Y + shake.Y, SlotsWindowRect.Width, SlotsWindowRect.Height);
+        Raylib.DrawRectangleRec(cabinetRect, Color.White);
+        Raylib.DrawRectangleLinesEx(cabinetRect, 2f, new Color(210, 214, 220, 255));
 
-        // Machine subtle vertical reel borders
-        for (int c = 0; c <= Cols; c++)
+        DrawSlotsStatusStrip(shake);
+
+        // Subtle vertical reel separators
+        for (int c = 1; c < Cols; c++)
         {
             float lineX = GridStartX + c * (CellSize + CellGap) - CellGap / 2f + shake.X;
-            Raylib.DrawLine((int)lineX, (int)GridStartY - 12, (int)lineX, (int)(GridStartY + Rows * (CellSize + CellGap)), new Color(255, 255, 255, 15));
+            Raylib.DrawLine((int)lineX, (int)(GridStartY + shake.Y), (int)lineX, (int)(GridStartY + Rows * (CellSize + CellGap) - CellGap + shake.Y), new Color(228, 232, 238, 255));
         }
 
         // 3. Draw 6x5 Grid Symbols
+        Color orangeAccent = new(220, 102, 38, 255);
         for (int c = 0; c < Cols; c++)
         {
             for (int r = 0; r < Rows; r++)
@@ -913,210 +951,192 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                 float drawX = GridStartX + c * (CellSize + CellGap) + shake.X;
                 float drawY = cell.Y + shake.Y;
 
-                // Cell background glass box
                 Rectangle cellBox = new(drawX, drawY, CellSize, CellSize);
-                Raylib.DrawRectangleRec(cellBox, new Color(26, 34, 56, 180));
-                Raylib.DrawRectangleLinesEx(cellBox, 1.5f, new Color(255, 255, 255, 25));
+                Color cellBg = cell.IsWinning ? new Color(255, 243, 235, 255) : new Color(245, 247, 250, 255);
+                Color cellBorder = cell.IsWinning ? orangeAccent : new Color(220, 224, 232, 255);
+                Raylib.DrawRectangleRec(cellBox, cellBg);
+                Raylib.DrawRectangleLinesEx(cellBox, cell.IsWinning ? 3.5f : 1.5f, cellBorder);
 
                 if (_symbolTextures.TryGetValue(cell.Symbol, out var tex) && tex.Id != 0)
                 {
-                    float sz = CellSize * cell.Scale;
+                    float sz = CellSize * 0.86f * cell.Scale;
                     float ox = (CellSize - sz) / 2f;
                     float oy = (CellSize - sz) / 2f;
                     Rectangle src = new(0, 0, tex.Width, tex.Height);
                     Rectangle dest = new(drawX + ox, drawY + oy, sz, sz);
 
-                    Color tint = cell.IsWinning ? Color.Yellow : Color.White;
-                    Raylib.DrawTexturePro(tex, src, dest, Vector2.Zero, 0f, tint);
+                    Raylib.DrawTexturePro(tex, src, dest, Vector2.Zero, 0f, Color.White);
 
-                    // If Bomb, draw multiplier badge
                     if (cell.Symbol == SlotSymbolType.Bomb)
                     {
                         string multStr = $"{cell.BombMultiplier}x";
-                        UiFont.DrawCenteredInRect(multStr, cellBox, 22.5f, Color.Yellow, isBold: true);
+                        UiFont.DrawCenteredInRect(multStr, cellBox, 24, orangeAccent, isBold: true);
                     }
-                }
-
-                // Winning cell pulse frame
-                if (cell.IsWinning)
-                {
-                    Raylib.DrawRectangleLinesEx(cellBox, 4.5f, Color.Gold);
                 }
             }
         }
 
-        // 4. Left Tower: Tumble Combo Gauge (x: 40 to 320)
-        DrawTumbleTower();
+        // 4. Right Column: Big Spin Button + Turbo, Auto & Adjust Bet Size
+        DrawRightColumnControls();
 
-        // 5. Right Tower: Win Guide / Paytable hints (x: 960 to 1240)
-        DrawRightPaytable();
-
-        // 6. Bottom Console & Controls (y: 575 to 715)
-        DrawBottomConsole();
-
-        // 7. Particles & Explosions
+        // 5. Particles & Explosions
         _fx.Draw();
 
-        // 8. Win Celebration Modal Banner
+        // 6. Win Celebration Modal Banner
         if (_state == SlotsState.WinCelebration)
         {
             DrawCelebrationPopup();
         }
 
-        // 9. Out of Coins Modal Popup
+        // 7. Out of Coins Modal Popup
         if (_showOutOfCoinsModal)
         {
             OutOfCoinsModal.Draw(CurrentBet, _currency.Balance, "spin");
         }
     }
 
-    private void DrawTumbleTower()
+    private void DrawSlotsStatusStrip(Vector2 shake)
     {
-        Rectangle towerRect = new(75, 128, 405, 690);
-        Raylib.DrawRectangleRec(towerRect, new Color(20, 26, 44, 235));
-        Raylib.DrawRectangleLinesEx(towerRect, 3, new Color(255, 180, 0, 150));
+        Color pillBg = new(245, 247, 250, 255);
+        Color borderCol = new(215, 220, 228, 255);
+        Color orangeAccent = new(220, 102, 38, 255);
+        Color labelCol = new(100, 108, 120, 255);
 
-        UiFont.DrawCenteredInRect("MULTIPLIER VAULT", new Rectangle(75, 143, 405, 42), 24, Color.Gold, isBold: true);
-
-        // Calculate total active bomb multiplier in vault
         int collectedMult = 0;
         foreach (var bomb in _activeBombs)
         {
             collectedMult += bomb.BombMultiplier;
         }
 
-        // Vault Chamber Box
-        Rectangle vaultBox = new(98, 195, 360, 240);
-        Color vaultBg = collectedMult > 0 ? new Color(38, 22, 54, 255) : new Color(16, 20, 32, 255);
-        Color vaultBorder = collectedMult > 0 ? Color.Gold : new Color(255, 255, 255, 25);
-        Raylib.DrawRectangleRec(vaultBox, vaultBg);
-        Raylib.DrawRectangleLinesEx(vaultBox, 3, vaultBorder);
+        float y = SlotsWindowRect.Y + 22 + shake.Y;
+
+        // 1. Multiplier Vault Box
+        Rectangle vaultRect = new(SlotsWindowRect.X + 28 + shake.X, y, 360, 82);
+        Raylib.DrawRectangleRec(vaultRect, collectedMult > 0 ? new Color(255, 243, 235, 255) : pillBg);
+        Raylib.DrawRectangleLinesEx(vaultRect, 2f, collectedMult > 0 ? orangeAccent : borderCol);
 
         if (_symbolTextures.TryGetValue(SlotSymbolType.Bomb, out var bombTex) && bombTex.Id != 0)
         {
             Rectangle src = new(0, 0, bombTex.Width, bombTex.Height);
-            Rectangle dest = new(98 + (360 - 87) / 2f, 213, 87, 87);
-            Color bombTint = collectedMult > 0 ? Color.White : new Color(140, 140, 140, 160);
-            Raylib.DrawTexturePro(bombTex, src, dest, Vector2.Zero, 0f, bombTint);
+            Rectangle dest = new(vaultRect.X + 16, vaultRect.Y + 13, 56, 56);
+            Raylib.DrawTexturePro(bombTex, src, dest, Vector2.Zero, 0f, collectedMult > 0 ? Color.White : new Color(160, 165, 175, 200));
         }
 
-        if (collectedMult > 0)
+        UiFont.DrawText("MULTIPLIER VAULT", vaultRect.X + 86, vaultRect.Y + 14, 14, labelCol, isBold: true);
+        string vaultVal = collectedMult > 0 ? $"{collectedMult}x BOOST" : "EMPTY (CASCADE 2+)";
+        UiFont.DrawText(vaultVal, vaultRect.X + 86, vaultRect.Y + 38, 22, collectedMult > 0 ? orangeAccent : new Color(80, 88, 100, 255), isBold: true);
+
+        // 2. Center Round Win Box
+        Rectangle winRect = new(SlotsWindowRect.X + 410 + shake.X, y, 390, 82);
+        Raylib.DrawRectangleRec(winRect, pillBg);
+        Raylib.DrawRectangleLinesEx(winRect, 2f, _displayWin > 0 ? orangeAccent : borderCol);
+        UiFont.DrawCenteredInRect("ROUND WIN", new Rectangle(winRect.X, winRect.Y + 10, winRect.Width, 22), 14, labelCol, isBold: true);
+        Color winCol = _displayWin > 0 ? new Color(22, 163, 74, 255) : new Color(90, 98, 110, 255);
+        UiFont.DrawCenteredInRect($"{_displayWin:N2} COINS", new Rectangle(winRect.X, winRect.Y + 34, winRect.Width, 38), 28, winCol, isBold: true);
+
+        // 3. Cascade Streak Box
+        Rectangle streakRect = new(SlotsWindowRect.X + 822 + shake.X, y, 360, 82);
+        Raylib.DrawRectangleRec(streakRect, pillBg);
+        Raylib.DrawRectangleLinesEx(streakRect, 2f, _tumbleCombo > 1 ? new Color(22, 163, 74, 255) : borderCol);
+        UiFont.DrawCenteredInRect("CASCADE STREAK", new Rectangle(streakRect.X, streakRect.Y + 10, streakRect.Width, 22), 14, labelCol, isBold: true);
+        string streakStr = _tumbleCombo > 1 ? $"CASCADE {_tumbleCombo}" : "BASE SPIN";
+        Color streakCol = _tumbleCombo > 1 ? new Color(22, 163, 74, 255) : new Color(80, 88, 100, 255);
+        UiFont.DrawCenteredInRect(streakStr, new Rectangle(streakRect.X, streakRect.Y + 34, streakRect.Width, 38), 24, streakCol, isBold: true);
+    }
+
+    private static Rectangle DrawOrangeButton(Rectangle rect, string label, float fontSize, bool active = false)
+    {
+        bool hovered = UiImageButton.IsHovered(rect);
+        Rectangle drawRect = hovered ? new Rectangle(rect.X - 3f, rect.Y - 4f, rect.Width + 6f, rect.Height + 8f) : rect;
+        Color tint = hovered ? new Color(210, 210, 210, 255) : Color.White;
+
+        UiButton.DrawNinePatch(drawRect, tint, borderColor: active ? new Color(255, 220, 140, 255) : null, borderThickness: 3f);
+        if (!string.IsNullOrEmpty(label))
         {
-            string multText = $"{collectedMult}x";
-            UiFont.DrawCenteredInRect(multText, new Rectangle(98, 309, 360, 66), 48, Color.Yellow, isBold: true);
-            UiFont.DrawCenteredInRect("ACTIVE BOOST", new Rectangle(98, 384, 360, 30), 18, Color.Lime, isBold: true);
+            UiFont.DrawCenteredInRect(label, drawRect, fontSize, Color.White, isBold: true);
+        }
+        return drawRect;
+    }
+
+    private void DrawToggleButton(Rectangle rect, string label, bool enabled)
+    {
+        Rectangle drawRect = DrawOrangeButton(rect, "", 0, active: enabled);
+        UiFont.DrawText(label, drawRect.X + 20, drawRect.Y + 24, 20, Color.White, isBold: true);
+
+        Rectangle badgeRect = new(drawRect.X + drawRect.Width - 78, drawRect.Y + 15, 62, 42);
+        Color badgeBg = enabled ? new Color(22, 163, 74, 255) : new Color(65, 72, 85, 255);
+        Raylib.DrawRectangleRec(badgeRect, badgeBg);
+        Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, Color.White);
+        UiFont.DrawCenteredInRect(enabled ? "ON" : "OFF", badgeRect, 18, Color.White, isBold: true);
+    }
+
+    private void DrawRightColumnControls()
+    {
+        // 1. Top-Right: Big Spin Button (Centered square 350 x 350 px canvas size)
+        bool canClickSpin = _autoSpin || _state == SlotsState.Idle;
+        bool spinHovered = canClickSpin && UiImageButton.IsHovered(SpinBtnRect);
+        Rectangle drawSpin = spinHovered
+            ? new Rectangle(SpinBtnRect.X - 3f, SpinBtnRect.Y - 4f, SpinBtnRect.Width + 6f, SpinBtnRect.Height + 8f)
+            : SpinBtnRect;
+
+        Color spinTint = !canClickSpin
+            ? new Color(175, 180, 188, 255)
+            : (spinHovered ? new Color(210, 210, 210, 255) : Color.White);
+
+        if (_texBtnSpin.Id != 0)
+        {
+            Rectangle src = new(0, 0, _texBtnSpin.Width, _texBtnSpin.Height);
+            Raylib.DrawTexturePro(_texBtnSpin, src, drawSpin, Vector2.Zero, 0f, spinTint);
         }
         else
         {
-            UiFont.DrawCenteredInRect("VAULT EMPTY", new Rectangle(98, 318, 360, 36), 22.5f, Color.Gray, isBold: true);
-            UiFont.DrawCenteredInRect("Unlocks on Cascade 2+", new Rectangle(98, 369, 360, 30), 16.5f, new Color(160, 170, 190, 255), isBold: false);
+            UiButton.DrawNinePatch(drawSpin, spinTint);
         }
 
-        // Cascade streak indicator
-        Rectangle streakBox = new(98, 458, 360, 90);
-        Raylib.DrawRectangleRec(streakBox, new Color(18, 24, 38, 255));
-        Raylib.DrawRectangleLinesEx(streakBox, 1.5f, new Color(255, 255, 255, 25));
-        UiFont.DrawCenteredInRect("CASCADE STREAK", new Rectangle(98, 468, 360, 21), 15, Color.LightGray, isBold: true);
-        string streakText = _tumbleCombo > 1 ? $"CASCADE {_tumbleCombo}" : "BASE SPIN";
-        Color streakColor = _tumbleCombo > 1 ? Color.Lime : Color.LightGray;
-        UiFont.DrawCenteredInRect(streakText, new Rectangle(98, 498, 360, 36), 24, streakColor, isBold: true);
-
-        // Round Win Accumulator Box
-        Rectangle roundBox = new(98, 570, 360, 218);
-        Raylib.DrawRectangleRec(roundBox, new Color(14, 18, 30, 255));
-        Raylib.DrawRectangleLinesEx(roundBox, 3, Color.Gold);
-        UiFont.DrawCenteredInRect("ROUND WIN", new Rectangle(98, 600, 360, 30), 19.5f, Color.LightGray, isBold: true);
-        string winStr = $"{_displayWin:N2}";
-        UiFont.DrawCenteredInRect(winStr, new Rectangle(98, 654, 360, 72), 39, Color.Gold, isBold: true);
-    }
-
-    private void DrawRightPaytable()
-    {
-        Rectangle guideRect = new(1433, 128, 413, 690);
-        Raylib.DrawRectangleRec(guideRect, new Color(20, 26, 44, 235));
-        Raylib.DrawRectangleLinesEx(guideRect, 3, new Color(255, 180, 0, 150));
-
-        UiFont.DrawCenteredInRect("PAY ANYWHERE RULES", new Rectangle(1433, 143, 413, 45), 24, Color.Gold, isBold: true);
-
-        string rules = "• Match 8+ identical symbols anywhere on the grid to win.\n\n• Winning symbols explode and trigger cascading tumbles.\n\n• Multiplier BOMBS boost tumble wins on Cascade 2+!\n\n• 4+ Lollipops award Scatter Bonus!";
-
-        float textX = 1463;
-        float textY = 203;
-        float maxWidth = 413 - 60;
-        float textHeight = UiFont.DrawWrappedText(rules, textX, textY, maxWidth, 19.5f, new Color(210, 220, 240, 255), isBold: false, lineSpacing: 6f);
-
-        float symY = textY + textHeight + 24f;
-        Raylib.DrawLine((int)textX, (int)symY - 12, (int)(textX + maxWidth), (int)symY - 12, new Color(255, 255, 255, 25));
-
-        DrawSymbolRow(SlotSymbolType.Star, "8+ Pays 8x Bet", textX, symY);
-        DrawSymbolRow(SlotSymbolType.Swirl, "8+ Pays 5x Bet", textX, symY + 66);
-        DrawSymbolRow(SlotSymbolType.Heart, "8+ Pays 3.5x Bet", textX, symY + 132);
-    }
-
-    private void DrawSymbolRow(SlotSymbolType sym, string desc, float x, float y)
-    {
-        if (_symbolTextures.TryGetValue(sym, out var tex) && tex.Id != 0)
-        {
-            Rectangle src = new(0, 0, tex.Width, tex.Height);
-            Rectangle dest = new(x, y, 63, 63);
-            Raylib.DrawTexturePro(tex, src, dest, Vector2.Zero, 0f, Color.White);
-        }
-        UiFont.DrawText(desc, x + 75, y + 18, 19.5f, Color.White, isBold: true);
-    }
-
-    private void DrawBottomConsole()
-    {
-        // Console Base
-        Raylib.DrawRectangle(0, 855, GameCanvas.Width, 225, new Color(14, 18, 30, 255));
-        Raylib.DrawLine(0, 855, GameCanvas.Width, 855, new Color(255, 180, 0, 120));
-
-        // Bet Minus
-        Rectangle minusRect = new(263, 930, 69, 69);
-        UiImageButton.Draw(_texBtnMinus, minusRect);
-
-        // Bet Pill
-        Rectangle betPill = new(345, 930, 158, 69);
-        Raylib.DrawRectangleRec(betPill, new Color(26, 34, 54, 255));
-        Raylib.DrawRectangleLinesEx(betPill, 1.5f, Color.Gold);
-        UiFont.DrawCenteredInRect("BET", new Rectangle(345, 936, 158, 21), 15, Color.LightGray, isBold: true);
-        UiFont.DrawCenteredInRect($"{CurrentBet:0.00}", new Rectangle(345, 957, 158, 36), 24, Color.Gold, isBold: true);
-
-        // Bet Plus
-        Rectangle plusRect = new(518, 930, 69, 69);
-        UiImageButton.Draw(_texBtnPlus, plusRect);
-
-        // Center Win Display
-        Rectangle winDisplay = new(645, 908, 510, 98);
-        Raylib.DrawRectangleRec(winDisplay, new Color(20, 28, 48, 255));
-        Raylib.DrawRectangleLinesEx(winDisplay, 3, new Color(255, 215, 0, 220));
-        UiFont.DrawCenteredInRect("WIN COINS", new Rectangle(645, 915, 510, 24), 16.5f, Color.LightGray, isBold: true);
-        string winFormatted = $"{_displayWin:N2}";
-        Color winColor = _displayWin > 0 ? Color.Gold : Color.Gray;
-        UiFont.DrawCenteredInRect(winFormatted, new Rectangle(645, 939, 510, 57), 39, winColor, isBold: true);
-
-        // Turbo Toggle
-        Rectangle turboRect = new(1215, 938, 126, 54);
-        UiImageButton.Draw(_texBtnTurbo, turboRect);
-        if (_turboMode)
-        {
-            Raylib.DrawRectangleLinesEx(turboRect, 3, Color.Lime);
-        }
-
-        // Auto Spin Toggle (Same toggle style as Turbo button)
-        Rectangle autoRect = new(1358, 938, 126, 54);
-        UiImageButton.Draw(_texBtnAuto, autoRect);
         if (_autoSpin)
         {
-            Raylib.DrawRectangleLinesEx(autoRect, 3, Color.Lime);
+            UiFont.DrawCenteredInRect("STOP AUTO", new Rectangle(drawSpin.X, drawSpin.Y + 115, drawSpin.Width, 64), 42, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect("AUTO ACTIVE", new Rectangle(drawSpin.X, drawSpin.Y + 190, drawSpin.Width, 34), 20, new Color(255, 255, 255, 225), isBold: true);
+        }
+        else if (_state == SlotsState.Idle)
+        {
+            UiFont.DrawCenteredInRect("SPIN", new Rectangle(drawSpin.X, drawSpin.Y + 95, drawSpin.Width, 76), 58, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect($"{CurrentBet:N2} COINS", new Rectangle(drawSpin.X, drawSpin.Y + 185, drawSpin.Width, 38), 26, Color.White, isBold: true);
+            UiFont.DrawCenteredInRect("[SPACE] SPIN", new Rectangle(drawSpin.X, drawSpin.Y + 245, drawSpin.Width, 26), 16, new Color(255, 255, 255, 215), isBold: false);
+        }
+        else
+        {
+            UiFont.DrawCenteredInRect("SPINNING...", drawSpin, 36, Color.White, isBold: true);
         }
 
-        // Big Spin Button
-        Rectangle spinRect = new(1523, 893, 144, 144);
-        UiImageButton.Draw(_texBtnSpin, spinRect);
-        if (_autoSpin)
+        // 2. Bottom-Right Card: Turbo, Auto & Adjust Bet Size
+        Color labelColor = new(95, 103, 115, 255);
+        Color orangeAccent = new(220, 102, 38, 255);
+        Color pillBg = new(245, 247, 250, 255);
+
+        Raylib.DrawRectangleRec(ControlCardRect, Color.White);
+        Raylib.DrawRectangleLinesEx(ControlCardRect, 2f, new Color(210, 214, 220, 255));
+
+        UiFont.DrawText("SPIN MODES", 1345, 506, 16.5f, labelColor, isBold: true);
+        DrawToggleButton(TurboBtnRect, "TURBO", _turboMode);
+        DrawToggleButton(AutoBtnRect, "AUTO", _autoSpin);
+
+        UiFont.DrawText("ADJUST BET SIZE", 1345, 640, 16.5f, labelColor, isBold: true);
+
+        DrawOrangeButton(BetMinusRect, "-", 34);
+
+        Raylib.DrawRectangleRec(BetPillRect, pillBg);
+        Raylib.DrawRectangleLinesEx(BetPillRect, 2f, orangeAccent);
+        UiFont.DrawCenteredInRect($"{CurrentBet:N2}", BetPillRect, 28, orangeAccent, isBold: true);
+
+        DrawOrangeButton(BetPlusRect, "+", 34);
+
+        for (int i = 0; i < BetPresets.Length; i++)
         {
-            Raylib.DrawCircleLines(1523 + 72, 893 + 72, 72, Color.Lime);
+            DrawOrangeButton(GetBetPresetRect(i), $"{BetPresets[i]:0}", 18, active: i == _betIndex);
         }
+
+        UiFont.DrawCenteredInRect("MIN BET: 1.00  |  MAX BET: 500.00", new Rectangle(ControlCardRect.X, 1002, ControlCardRect.Width, 26), 15, new Color(130, 138, 150, 255), isBold: false);
     }
 
     private void DrawCelebrationPopup()

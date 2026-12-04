@@ -24,11 +24,7 @@ namespace BINGO_MINUS.Mines
             if (!_enabled) return;
 
             string path = AssetManager.Resolve("Sounds/game_starting.mp3");
-            if (File.Exists(path))
-            {
-                _music = Raylib.LoadMusicStream(path);
-                Raylib.SetMusicVolume(_music, MusicVolume);
-            }
+            _music = CasinoSfx.LoadMusic(path, MusicVolume);
         }
 
         /// <summary>Loaded as a step behind the progress bar.</summary>
@@ -43,10 +39,11 @@ namespace BINGO_MINUS.Mines
         private static Sound LoadSfx(string file, float volume)
         {
             string path = AssetManager.Resolve("Sounds/" + file);
-            if (!File.Exists(path)) return default;
-
-            Sound s = Raylib.LoadSound(path);
-            Raylib.SetSoundVolume(s, volume);
+            Sound s = CasinoSfx.LoadSound(path);
+            if (s.FrameCount > 0)
+            {
+                Raylib.SetSoundVolume(s, volume);
+            }
             return s;
         }
 
@@ -84,19 +81,14 @@ namespace BINGO_MINUS.Mines
         }
 
         // ----------------------------------------------------------- effects
-        public static void PlayFlip()    => Play(_flip);
-        public static void PlayDiamond() => Play(_diamond);
-        public static void PlayBomb()    => Play(_bomb);
+        public static void PlayFlip()    => CasinoSfx.PlaySound(_flip, 0.7f);
+        public static void PlayDiamond() => CasinoSfx.PlaySound(_diamond, 0.9f);
+        public static void PlayBomb()    => CasinoSfx.PlaySound(_bomb, 1.0f);
 
         /// <summary>The bomb clip is ~10 s long, so cut it when a new round starts.</summary>
         public static void StopBomb()
         {
-            if (_enabled && _bomb.FrameCount > 0) Raylib.StopSound(_bomb);
-        }
-
-        private static void Play(Sound s)
-        {
-            if (_enabled && s.FrameCount > 0) Raylib.PlaySound(s);
+            if (_enabled) CasinoSfx.StopSound(_bomb);
         }
 
         public static void Unload()
@@ -105,15 +97,11 @@ namespace BINGO_MINUS.Mines
 
             StopMusic();
             StopBomb();
-            if (_flip.FrameCount > 0) Raylib.UnloadSound(_flip);
-            if (_diamond.FrameCount > 0) Raylib.UnloadSound(_diamond);
-            if (_bomb.FrameCount > 0) Raylib.UnloadSound(_bomb);
-            if (_music.FrameCount > 0) Raylib.UnloadMusicStream(_music);
+            CasinoSfx.UnloadSound(ref _flip);
+            CasinoSfx.UnloadSound(ref _diamond);
+            CasinoSfx.UnloadSound(ref _bomb);
+            CasinoSfx.UnloadMusic(ref _music);
 
-            _flip = default;
-            _diamond = default;
-            _bomb = default;
-            _music = default;
             _musicActive = false;
             _enabled = false;
         }

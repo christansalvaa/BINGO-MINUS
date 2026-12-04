@@ -141,55 +141,34 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private void LoadAudio()
     {
         if (_audioLoaded || !Raylib.IsAudioDeviceReady()) return;
-        try
-        {
-            _sndDrop = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_drop.wav");
-            _sndPeg = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_peg.wav");
-            _sndWin = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_win.wav");
-            _sndBigWin = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_bigwin.wav");
-            _sndLoss = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_loss.wav");
-            _sndClick = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_click.wav");
-            _sndError = LoadSoundSafe("scenes/Minigames/Plinko/assets/audio/sfx_error.wav");
-            _audioLoaded = true;
-        }
-        catch
-        {
-            _audioLoaded = false;
-        }
+
+        _sndDrop = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_drop.wav");
+        _sndPeg = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_peg.wav");
+        _sndWin = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_win.wav");
+        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_bigwin.wav");
+        _sndLoss = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_loss.wav");
+        _sndClick = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_click.wav");
+        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_error.wav");
+        _audioLoaded = true;
     }
 
     private void UnloadAudio()
     {
         if (!_audioLoaded) return;
-        UnloadSoundSafe(_sndDrop);
-        UnloadSoundSafe(_sndPeg);
-        UnloadSoundSafe(_sndWin);
-        UnloadSoundSafe(_sndBigWin);
-        UnloadSoundSafe(_sndLoss);
-        UnloadSoundSafe(_sndClick);
-        UnloadSoundSafe(_sndError);
+        CasinoSfx.UnloadSound(ref _sndDrop);
+        CasinoSfx.UnloadSound(ref _sndPeg);
+        CasinoSfx.UnloadSound(ref _sndWin);
+        CasinoSfx.UnloadSound(ref _sndBigWin);
+        CasinoSfx.UnloadSound(ref _sndLoss);
+        CasinoSfx.UnloadSound(ref _sndClick);
+        CasinoSfx.UnloadSound(ref _sndError);
         _audioLoaded = false;
-    }
-
-    private static Sound LoadSoundSafe(string relativePath)
-    {
-        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
-        if (!File.Exists(path)) path = Path.Combine(Directory.GetCurrentDirectory(), relativePath);
-        if (!File.Exists(path)) return default;
-        return Raylib.LoadSound(path);
-    }
-
-    private static void UnloadSoundSafe(Sound snd)
-    {
-        if (snd.FrameCount > 0) Raylib.UnloadSound(snd);
     }
 
     private void PlaySnd(Sound snd, float volume = 0.7f, float pitch = 1f)
     {
-        if (!_audioLoaded || snd.FrameCount == 0) return;
-        Raylib.SetSoundVolume(snd, volume);
-        Raylib.SetSoundPitch(snd, pitch);
-        Raylib.PlaySound(snd);
+        if (!_audioLoaded) return;
+        CasinoSfx.PlaySound(snd, volume, pitch);
     }
 
     // ---------------- GEOMETRY HELPERS ----------------

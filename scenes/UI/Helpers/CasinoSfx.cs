@@ -49,18 +49,17 @@ internal sealed class CasinoSfx
 
     public void Play(Sfx id, float volume = 1f, float pitch = 1f)
     {
-        if (!_sounds.TryGetValue(id, out Sound sound)) return;
-
-        Raylib.SetSoundVolume(sound, volume);
-        Raylib.SetSoundPitch(sound, pitch);
-        Raylib.PlaySound(sound);
+        if (_sounds.TryGetValue(id, out Sound sound))
+        {
+            PlaySound(sound, volume, pitch);
+        }
     }
 
     public void Stop(Sfx id)
     {
-        if (_sounds.TryGetValue(id, out Sound sound) && Raylib.IsSoundPlaying(sound))
+        if (_sounds.TryGetValue(id, out Sound sound))
         {
-            Raylib.StopSound(sound);
+            StopSound(sound);
         }
     }
 
@@ -68,28 +67,108 @@ internal sealed class CasinoSfx
     {
         foreach (Sound sound in _sounds.Values)
         {
-            Raylib.UnloadSound(sound);
+            if (sound.FrameCount > 0)
+            {
+                Raylib.UnloadSound(sound);
+            }
         }
 
         _sounds.Clear();
     }
 
-    private void TryLoad(Sfx id, string fileName)
+    public static Sound LoadSound(string relativePath)
     {
-        string? path = ResolvePath(AudioDir + fileName);
-        if (path is null) return;
+        if (!Raylib.IsAudioDeviceReady()) return default;
+
+        string? path = ResolvePath(relativePath);
+        if (path is null) return default;
 
         try
         {
-            _sounds[id] = Raylib.LoadSound(path);
+            return Raylib.LoadSound(path);
         }
         catch
         {
-            // Ignore: this effect just stays silent.
+            return default;
         }
     }
 
-    private static string? ResolvePath(string relativePath)
+    public static void UnloadSound(ref Sound sound)
+    {
+        if (sound.FrameCount > 0)
+        {
+            if (Raylib.IsAudioDeviceReady() && Raylib.IsSoundPlaying(sound))
+            {
+                Raylib.StopSound(sound);
+            }
+            Raylib.UnloadSound(sound);
+        }
+
+        sound = default;
+    }
+
+    public static void PlaySound(Sound sound, float volume = 1f, float pitch = 1f)
+    {
+        if (!Raylib.IsAudioDeviceReady() || sound.FrameCount == 0) return;
+
+        Raylib.SetSoundVolume(sound, volume);
+        Raylib.SetSoundPitch(sound, pitch);
+        Raylib.PlaySound(sound);
+    }
+
+    public static void StopSound(Sound sound)
+    {
+        if (!Raylib.IsAudioDeviceReady() || sound.FrameCount == 0) return;
+
+        if (Raylib.IsSoundPlaying(sound))
+        {
+            Raylib.StopSound(sound);
+        }
+    }
+
+    public static Music LoadMusic(string relativePath, float volume = 1f)
+    {
+        if (!Raylib.IsAudioDeviceReady()) return default;
+
+        string? path = ResolvePath(relativePath);
+        if (path is null) return default;
+
+        try
+        {
+            Music music = Raylib.LoadMusicStream(path);
+            Raylib.SetMusicVolume(music, volume);
+            return music;
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    public static void UnloadMusic(ref Music music)
+    {
+        if (music.FrameCount > 0)
+        {
+            if (Raylib.IsAudioDeviceReady() && Raylib.IsMusicStreamPlaying(music))
+            {
+                Raylib.StopMusicStream(music);
+            }
+            Raylib.UnloadMusicStream(music);
+        }
+
+        music = default;
+    }
+
+    private void TryLoad(Sfx id, string fileName)
+    {
+        Sound sound = LoadSound(AudioDir + fileName);
+        if (sound.FrameCount > 0)
+        {
+            _sounds[id] = sound;
+        }
+    }
+
+    public static string? ResolvePath(string relativePath)
     {
         string p = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
         if (File.Exists(p)) return p;
