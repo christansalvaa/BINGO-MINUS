@@ -17,6 +17,8 @@ internal static class Program
         Raylib.SetExitKey(KeyboardKey.Null);
 
         Raylib.InitAudioDevice();
+        CasinoSfx.InitGlobal();
+        CasinoSfx.PlayBgm(Bgm.Lobby);
         GameCanvas.Init();
         UiFont.Initialize();
 
@@ -27,6 +29,7 @@ internal static class Program
         while (!Raylib.WindowShouldClose())
         {
             float dt = Raylib.GetFrameTime();
+            CasinoSfx.UpdateBgm();
 
             if (activeGame != null)
             {
@@ -38,12 +41,14 @@ internal static class Program
                 {
                     activeGame.Stop();
                     activeGame = null;
+                    CasinoSfx.PlayBgm(Bgm.Lobby);
                     mainMenu.OpenFunds();
                 }
                 else if (activeGame.IsFinished)
                 {
                     activeGame.Stop();
                     activeGame = null;
+                    CasinoSfx.PlayBgm(Bgm.Lobby);
                 }
             }
             else
@@ -52,6 +57,7 @@ internal static class Program
                 if (result.Game != null)
                 {
                     activeGame = result.Game;
+                    CasinoSfx.PlayBgm(Bgm.Game);
                     activeGame.Start();
                 }
             }
@@ -72,6 +78,7 @@ internal static class Program
         }
 
         activeGame?.Stop();
+        CasinoSfx.UnloadGlobal();
         GameCanvas.Unload();
         UiFont.Unload();
         if (Raylib.IsAudioDeviceReady())

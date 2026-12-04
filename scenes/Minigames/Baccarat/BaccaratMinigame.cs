@@ -85,17 +85,6 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
     private readonly List<BaccaratRoundRecord> _history = [];
     private readonly List<BaccaratSpark> _sparks = [];
 
-    // Audio
-    private Sound _sndCard;
-    private Sound _sndChip;
-    private Sound _sndWin;
-    private Sound _sndBigWin;
-    private Sound _sndTie;
-    private Sound _sndLoss;
-    private Sound _sndShuffle;
-    private Sound _sndError;
-    private bool _audioLoaded;
-
     public string Name => "Baccarat";
     public bool IsFinished { get; private set; }
     public bool WantsDeposit { get; private set; }
@@ -158,40 +147,9 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         UnloadAudio();
     }
 
-    private void LoadAudio()
-    {
-        if (_audioLoaded || !Raylib.IsAudioDeviceReady()) return;
-
-        _sndCard = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_card.wav");
-        _sndChip = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_chip.wav");
-        _sndWin = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_win.wav");
-        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_bigwin.wav");
-        _sndTie = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_tie.wav");
-        _sndLoss = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_loss.wav");
-        _sndShuffle = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_shuffle.wav");
-        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Baccarat/assets/audio/sfx_error.wav");
-        _audioLoaded = true;
-    }
-
-    private void UnloadAudio()
-    {
-        if (!_audioLoaded) return;
-        CasinoSfx.UnloadSound(ref _sndCard);
-        CasinoSfx.UnloadSound(ref _sndChip);
-        CasinoSfx.UnloadSound(ref _sndWin);
-        CasinoSfx.UnloadSound(ref _sndBigWin);
-        CasinoSfx.UnloadSound(ref _sndTie);
-        CasinoSfx.UnloadSound(ref _sndLoss);
-        CasinoSfx.UnloadSound(ref _sndShuffle);
-        CasinoSfx.UnloadSound(ref _sndError);
-        _audioLoaded = false;
-    }
-
-    private void PlaySnd(Sound snd, float volume = 0.7f, float pitch = 1f)
-    {
-        if (!_audioLoaded) return;
-        CasinoSfx.PlaySound(snd, volume, pitch);
-    }
+    private static void LoadAudio() => CasinoSfx.InitGlobal();
+    private static void UnloadAudio() { }
+    private static void PlaySnd(Sfx sfx, float volume = 0.7f, float pitch = 1f) => CasinoSfx.PlayGlobal(sfx, volume, pitch);
 
     private static Rectangle GetSpotRect(BaccaratBetSpot spot) => spot switch
     {
@@ -231,7 +189,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(FastToggleRect))
         {
             _fastMode = !_fastMode;
-            PlaySnd(_sndChip, 0.45f, _fastMode ? 1.18f : 0.88f);
+            PlaySnd(Sfx.Chip, 0.45f, _fastMode ? 1.18f : 0.88f);
         }
 
         UpdateCardAnimations(dt);
@@ -262,7 +220,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             if (Vector2.Distance(mouse, c) <= 45f && Raylib.IsMouseButtonPressed(MouseButton.Left))
             {
                 _selectedChipIndex = i;
-                PlaySnd(_sndChip, 0.55f, 0.9f + i * 0.04f);
+                PlaySnd(Sfx.Chip, 0.55f, 0.9f + i * 0.04f);
             }
         }
 
@@ -280,12 +238,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
                 if (totalBet + chipVal <= _currency.Balance)
                 {
                     _bets[spot] += chipVal;
-                    PlaySnd(_sndChip, 0.6f, 1.0f + (float)_rand.NextDouble() * 0.08f);
+                    PlaySnd(Sfx.Chip, 0.6f, 1.0f + (float)_rand.NextDouble() * 0.08f);
                 }
                 else
                 {
                     _showOutOfCoinsModal = true;
-                    PlaySnd(_sndError, 0.7f);
+                    PlaySnd(Sfx.Error, 0.7f);
                 }
             }
             else if (Raylib.IsMouseButtonPressed(MouseButton.Right))
@@ -293,7 +251,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
                 if (_bets[spot] > 0m)
                 {
                     _bets[spot] = 0m;
-                    PlaySnd(_sndChip, 0.4f, 0.78f);
+                    PlaySnd(Sfx.Chip, 0.4f, 0.78f);
                 }
             }
         }
@@ -302,7 +260,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(ClearBtnRect) && totalBet > 0m)
         {
             ResetBetsDict(_bets);
-            PlaySnd(_sndChip, 0.45f, 0.75f);
+            PlaySnd(Sfx.Chip, 0.45f, 0.75f);
         }
 
         if (UiImageButton.WasClicked(DoubleBtnRect) && totalBet > 0m)
@@ -313,12 +271,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
                 {
                     _bets[spot] *= 2m;
                 }
-                PlaySnd(_sndChip, 0.65f, 1.15f);
+                PlaySnd(Sfx.Chip, 0.65f, 1.15f);
             }
             else
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.7f);
+                PlaySnd(Sfx.Error, 0.7f);
             }
         }
 
@@ -328,12 +286,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             if (lastTotal <= _currency.Balance)
             {
                 foreach (var kvp in _lastBets) _bets[kvp.Key] = kvp.Value;
-                PlaySnd(_sndChip, 0.6f, 1.05f);
+                PlaySnd(Sfx.Chip, 0.6f, 1.05f);
             }
             else
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.7f);
+                PlaySnd(Sfx.Error, 0.7f);
             }
         }
 
@@ -361,7 +319,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             {
                 _selectedChipIndex = i;
                 EnterFreshBetting();
-                PlaySnd(_sndChip, 0.55f, 0.9f + i * 0.04f);
+                PlaySnd(Sfx.Chip, 0.55f, 0.9f + i * 0.04f);
                 return;
             }
         }
@@ -375,12 +333,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
                 if (chipVal <= _currency.Balance)
                 {
                     _bets[spot] = chipVal;
-                    PlaySnd(_sndChip, 0.6f, 1.0f);
+                    PlaySnd(Sfx.Chip, 0.6f, 1.0f);
                 }
                 else
                 {
                     _showOutOfCoinsModal = true;
-                    PlaySnd(_sndError, 0.7f);
+                    PlaySnd(Sfx.Error, 0.7f);
                 }
                 return;
             }
@@ -390,7 +348,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(ClearBtnRect))
         {
             EnterFreshBetting();
-            PlaySnd(_sndChip, 0.45f, 0.8f);
+            PlaySnd(Sfx.Chip, 0.45f, 0.8f);
             return;
         }
 
@@ -402,12 +360,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             {
                 EnterFreshBetting();
                 foreach (var kvp in _lastBets) _bets[kvp.Key] = kvp.Value * 2m;
-                PlaySnd(_sndChip, 0.6f, 1.15f);
+                PlaySnd(Sfx.Chip, 0.6f, 1.15f);
             }
             else
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.7f);
+                PlaySnd(Sfx.Error, 0.7f);
             }
             return;
         }
@@ -419,12 +377,12 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             {
                 EnterFreshBetting();
                 foreach (var kvp in _lastBets) _bets[kvp.Key] = kvp.Value;
-                PlaySnd(_sndChip, 0.6f, 1.02f);
+                PlaySnd(Sfx.Chip, 0.6f, 1.02f);
             }
             else
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.7f);
+                PlaySnd(Sfx.Error, 0.7f);
             }
             return;
         }
@@ -442,7 +400,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
                 else
                 {
                     _showOutOfCoinsModal = true;
-                    PlaySnd(_sndError, 0.7f);
+                    PlaySnd(Sfx.Error, 0.7f);
                 }
             }
             else
@@ -467,14 +425,14 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         decimal totalBet = GetTotalBet(_bets);
         if (totalBet <= 0m)
         {
-            PlaySnd(_sndError, 0.55f);
+            PlaySnd(Sfx.Error, 0.55f);
             return;
         }
 
         if (_currency.Balance < totalBet || !_currency.TrySpend(totalBet))
         {
             _showOutOfCoinsModal = true;
-            PlaySnd(_sndError, 0.75f);
+            PlaySnd(Sfx.Error, 0.75f);
             return;
         }
 
@@ -489,7 +447,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
             _shoe.ResetAndShuffle();
             _shuffleNotice = "NEW 8-DECK SHOE SHUFFLED";
             _shuffleNoticeTimer = 2.6f;
-            PlaySnd(_sndShuffle, 0.7f);
+            PlaySnd(Sfx.Shuffle, 0.7f);
         }
 
         // Draw authentic Punto Banco hands
@@ -630,7 +588,7 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
 
         if (!instant)
         {
-            PlaySnd(_sndCard, 0.72f, 0.94f + (float)_rand.NextDouble() * 0.14f);
+            PlaySnd(Sfx.Card, 0.72f, 0.94f + (float)_rand.NextDouble() * 0.14f);
         }
     }
 
@@ -734,21 +692,21 @@ public sealed class BaccaratMinigame : IMinigame, IDepositRequester
         // Audio + celebration sparks
         if (wonBigSideOrTie)
         {
-            PlaySnd(_sndBigWin, 0.85f);
+            PlaySnd(Sfx.BigWin, 0.85f);
             SpawnCelebrationSparks(42, Color.Gold);
         }
         else if (_lastRoundProfit > 0m)
         {
-            PlaySnd(_sndWin, 0.78f);
+            PlaySnd(Sfx.Win, 0.78f);
             SpawnCelebrationSparks(24, _resultColor);
         }
         else if (_roundOutcome == BaccaratOutcome.Tie && totalReturn > 0m)
         {
-            PlaySnd(_sndTie, 0.7f);
+            PlaySnd(Sfx.Win, 0.7f, 0.9f);
         }
         else
         {
-            PlaySnd(_sndLoss, 0.65f);
+            PlaySnd(Sfx.Loss, 0.65f);
         }
     }
 

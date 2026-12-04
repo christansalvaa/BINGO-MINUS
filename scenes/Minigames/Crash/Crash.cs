@@ -26,14 +26,6 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private Texture2D _texSmoke;
     private Texture2D _texBtnAction;
 
-    // Audio SFX
-    private Sound _sndPropeller;
-    private Sound _sndTakeoff;
-    private Sound _sndCashout;
-    private Sound _sndCrash;
-    private Sound _sndError;
-    private bool _isAudioLoaded;
-
     // Game States
     private enum FlightState
     {
@@ -96,37 +88,10 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         _texPropeller = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/propeller.png");
         _texSmoke = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/smoke_particle.png");
         _texBtnAction = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/btn_crash_action.png");
-
-        LoadAudio();
-    }
-
-    private void LoadAudio()
-    {
-        if (_isAudioLoaded || !Raylib.IsAudioDeviceReady()) return;
-
-        _sndPropeller = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_propeller.wav");
-        _sndTakeoff = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_takeoff.wav");
-        _sndCashout = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_cashout.wav");
-        _sndCrash = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_crash.wav");
-        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Crash/assets/audio/sfx_error.wav");
-        _isAudioLoaded = true;
-    }
-
-    private void UnloadAudio()
-    {
-        if (!_isAudioLoaded) return;
-
-        CasinoSfx.UnloadSound(ref _sndPropeller);
-        CasinoSfx.UnloadSound(ref _sndTakeoff);
-        CasinoSfx.UnloadSound(ref _sndCashout);
-        CasinoSfx.UnloadSound(ref _sndCrash);
-        CasinoSfx.UnloadSound(ref _sndError);
-        _isAudioLoaded = false;
     }
 
     public void Start()
     {
-        LoadAudio();
         IsFinished = false;
         WantsDeposit = false;
         _showOutOfCoinsModal = false;
@@ -148,7 +113,6 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         IsFinished = true;
         StopEngineAudio();
         _particles.Clear();
-        UnloadAudio();
     }
 
     private void ResetPlaneToRunway()
@@ -159,18 +123,14 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         _trailPoints.Add(_planePos);
     }
 
-    private void PlaySnd(Sound sound, float volume = 1f, float pitch = 1f)
+    private static void PlaySnd(Sfx sfx, float volume = 1f, float pitch = 1f)
     {
-        if (!_isAudioLoaded) return;
-        CasinoSfx.PlaySound(sound, volume, pitch);
+        CasinoSfx.PlayGlobal(sfx, volume, pitch);
     }
 
-    private void StopEngineAudio()
+    private static void StopEngineAudio()
     {
-        if (_isAudioLoaded)
-        {
-            CasinoSfx.StopSound(_sndPropeller);
-        }
+        CasinoSfx.StopGlobal(Sfx.EngineLoop);
     }
 
     public void Update(float deltaTime)
@@ -259,14 +219,14 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         if (_currency.Balance < _bet || _currency.Balance <= 0m)
         {
             _showOutOfCoinsModal = true;
-            PlaySnd(_sndError, 0.9f);
+            PlaySnd(Sfx.Error, 0.9f);
             return;
         }
 
         if (!_currency.TrySpend(_bet))
         {
             _showOutOfCoinsModal = true;
-            PlaySnd(_sndError, 0.9f);
+            PlaySnd(Sfx.Error, 0.9f);
             return;
         }
 
@@ -298,7 +258,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         }
 
         _state = FlightState.TakingOff;
-        PlaySnd(_sndTakeoff, 0.85f);
+        PlaySnd(Sfx.Launch, 0.85f);
     }
 
     private void UpdateTakingOff(float deltaTime)
@@ -309,11 +269,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             _flightTime = 0f;
             _state = FlightState.InFlight;
 
-            if (_isAudioLoaded)
-            {
-                Raylib.SetSoundVolume(_sndPropeller, 0.5f);
-                Raylib.PlaySound(_sndPropeller);
-            }
+            CasinoSfx.PlayGlobal(Sfx.EngineLoop, 0.5f);
 
             // If crashed immediately at 1.00x ("Auto blowup at start")
             if (_crashPoint <= 1.00m)
@@ -334,14 +290,11 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         _multiplier = Math.Min(100.00m, Math.Round((decimal)currentMult, 2));
 
         // Propeller sound pitch shift with rising multiplier
-        if (_isAudioLoaded)
+        float pitch = Math.Clamp(0.85f + (float)(_multiplier - 1.00m) * 0.035f, 0.85f, 2.5f);
+        CasinoSfx.SetPitchGlobal(Sfx.EngineLoop, pitch);
+        if (!CasinoSfx.IsPlayingGlobal(Sfx.EngineLoop))
         {
-            float pitch = Math.Clamp(0.85f + (float)(_multiplier - 1.00m) * 0.035f, 0.85f, 2.5f);
-            Raylib.SetSoundPitch(_sndPropeller, pitch);
-            if (!Raylib.IsSoundPlaying(_sndPropeller))
-            {
-                Raylib.PlaySound(_sndPropeller);
-            }
+            CasinoSfx.PlayGlobal(Sfx.EngineLoop, 0.5f, pitch);
         }
 
         // Auto-Cashout Check
@@ -424,7 +377,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             _bet = Math.Max(MinimumBet, _currency.Balance);
         }
 
-        PlaySnd(_sndCashout, 0.95f);
+        PlaySnd(Sfx.Win, 0.95f);
 
         // Spawn gold victory sparkle fountain
         for (int i = 0; i < 24; i++)
@@ -445,7 +398,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         _state = FlightState.Crashed;
         StopEngineAudio();
-        PlaySnd(_sndCrash, 1.0f);
+        PlaySnd(Sfx.Boom, 1.0f);
         _screenShake = 0.65f;
 
         if (!_hasCashedOut)
@@ -574,7 +527,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
                 if (_currency.Balance <= 0m)
                 {
                     _showOutOfCoinsModal = true;
-                    PlaySnd(_sndError, 0.9f);
+                    PlaySnd(Sfx.Error, 0.9f);
                 }
                 else
                 {

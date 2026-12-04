@@ -79,16 +79,6 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private float[] _bucketBounce = new float[17];
     private float[] _bucketFlash = new float[17];
 
-    // Audio
-    private Sound _sndDrop;
-    private Sound _sndPeg;
-    private Sound _sndWin;
-    private Sound _sndBigWin;
-    private Sound _sndLoss;
-    private Sound _sndClick;
-    private Sound _sndError;
-    private bool _audioLoaded;
-
     public string Name => "Plinko";
     public bool IsFinished { get; private set; }
     public bool WantsDeposit { get; private set; }
@@ -138,38 +128,9 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         UnloadAudio();
     }
 
-    private void LoadAudio()
-    {
-        if (_audioLoaded || !Raylib.IsAudioDeviceReady()) return;
-
-        _sndDrop = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_drop.wav");
-        _sndPeg = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_peg.wav");
-        _sndWin = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_win.wav");
-        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_bigwin.wav");
-        _sndLoss = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_loss.wav");
-        _sndClick = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_click.wav");
-        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Plinko/assets/audio/sfx_error.wav");
-        _audioLoaded = true;
-    }
-
-    private void UnloadAudio()
-    {
-        if (!_audioLoaded) return;
-        CasinoSfx.UnloadSound(ref _sndDrop);
-        CasinoSfx.UnloadSound(ref _sndPeg);
-        CasinoSfx.UnloadSound(ref _sndWin);
-        CasinoSfx.UnloadSound(ref _sndBigWin);
-        CasinoSfx.UnloadSound(ref _sndLoss);
-        CasinoSfx.UnloadSound(ref _sndClick);
-        CasinoSfx.UnloadSound(ref _sndError);
-        _audioLoaded = false;
-    }
-
-    private void PlaySnd(Sound snd, float volume = 0.7f, float pitch = 1f)
-    {
-        if (!_audioLoaded) return;
-        CasinoSfx.PlaySound(snd, volume, pitch);
-    }
+    private static void LoadAudio() => CasinoSfx.InitGlobal();
+    private static void UnloadAudio() { }
+    private static void PlaySnd(Sfx sfx, float volume = 0.7f, float pitch = 1f) => CasinoSfx.PlayGlobal(sfx, volume, pitch);
 
     // ---------------- GEOMETRY HELPERS ----------------
     private float BoardCenterX => BoardRect.X + BoardRect.Width * 0.5f;
@@ -280,13 +241,13 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(BetMinusRect))
         {
             _bet = Math.Max(MinimumBet, _bet - GetBetStep(_bet, false));
-            PlaySnd(_sndClick, 0.5f, 0.92f);
+            PlaySnd(Sfx.Click, 0.5f, 0.92f);
         }
         if (UiImageButton.WasClicked(BetPlusRect))
         {
             decimal next = _bet + GetBetStep(_bet, true);
             _bet = _currency.Balance >= MinimumBet ? Math.Min(next, _currency.Balance) : next;
-            PlaySnd(_sndClick, 0.5f, 1.08f);
+            PlaySnd(Sfx.Click, 0.5f, 1.08f);
         }
 
         // Quick Presets
@@ -295,7 +256,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             if (UiImageButton.WasClicked(GetPresetRect(i)))
             {
                 _bet = BetPresets[i];
-                PlaySnd(_sndClick, 0.5f, 1.0f);
+                PlaySnd(Sfx.Click, 0.5f, 1.0f);
             }
         }
 
@@ -303,25 +264,25 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(HalfBetRect))
         {
             _bet = Math.Max(MinimumBet, decimal.Round(_bet * 0.5m, 2));
-            PlaySnd(_sndClick, 0.5f, 0.9f);
+            PlaySnd(Sfx.Click, 0.5f, 0.9f);
         }
         if (UiImageButton.WasClicked(DoubleBetRect))
         {
             decimal doubled = decimal.Round(_bet * 2m, 2);
             _bet = _currency.Balance >= MinimumBet ? Math.Min(doubled, _currency.Balance) : doubled;
-            PlaySnd(_sndClick, 0.5f, 1.12f);
+            PlaySnd(Sfx.Click, 0.5f, 1.12f);
         }
         if (UiImageButton.WasClicked(MaxBetRect))
         {
             if (_currency.Balance >= MinimumBet)
             {
                 _bet = Math.Floor(_currency.Balance * 100m) / 100m;
-                PlaySnd(_sndClick, 0.6f, 1.2f);
+                PlaySnd(Sfx.Click, 0.6f, 1.2f);
             }
             else
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.7f);
+                PlaySnd(Sfx.Error, 0.7f);
             }
         }
 
@@ -331,17 +292,17 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             if (UiImageButton.WasClicked(RiskLowRect) && _risk != PlinkoRisk.Low)
             {
                 _risk = PlinkoRisk.Low;
-                PlaySnd(_sndClick, 0.55f, 0.95f);
+                PlaySnd(Sfx.Click, 0.55f, 0.95f);
             }
             else if (UiImageButton.WasClicked(RiskMedRect) && _risk != PlinkoRisk.Medium)
             {
                 _risk = PlinkoRisk.Medium;
-                PlaySnd(_sndClick, 0.55f, 1.05f);
+                PlaySnd(Sfx.Click, 0.55f, 1.05f);
             }
             else if (UiImageButton.WasClicked(RiskHighRect) && _risk != PlinkoRisk.High)
             {
                 _risk = PlinkoRisk.High;
-                PlaySnd(_sndClick, 0.55f, 1.15f);
+                PlaySnd(Sfx.Click, 0.55f, 1.15f);
             }
 
             if (UiImageButton.WasClicked(Rows8Rect) && _rows != 8)
@@ -363,7 +324,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         {
             _autoDrop = !_autoDrop;
             _autoDropTimer = 0f;
-            PlaySnd(_sndClick, 0.6f, _autoDrop ? 1.15f : 0.85f);
+            PlaySnd(Sfx.Click, 0.6f, _autoDrop ? 1.15f : 0.85f);
         }
 
         // Manual Drop Button or Spacebar
@@ -396,7 +357,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         _pegFlashes.Clear();
         Array.Clear(_bucketBounce);
         Array.Clear(_bucketFlash);
-        PlaySnd(_sndClick, 0.55f, 1.0f);
+        PlaySnd(Sfx.Click, 0.55f, 1.0f);
     }
 
     private static decimal GetBetStep(decimal current, bool up)
@@ -418,7 +379,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             if (isManual)
             {
                 _showOutOfCoinsModal = true;
-                PlaySnd(_sndError, 0.75f);
+                PlaySnd(Sfx.Error, 0.75f);
             }
             return false;
         }
@@ -482,7 +443,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         _totalDrops++;
         _totalWagered += _bet;
         _chutePulse = 1f;
-        PlaySnd(_sndDrop, 0.55f, 0.95f + (float)_rand.NextDouble() * 0.15f);
+        PlaySnd(Sfx.Launch, 0.55f, 0.95f + (float)_rand.NextDouble() * 0.15f);
         return true;
     }
 
@@ -508,7 +469,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                     if (_pegSoundCooldown <= 0f)
                     {
                         float pitch = 0.85f + (coord.Row / (float)ball.Rows) * 0.48f + ((float)_rand.NextDouble() - 0.5f) * 0.06f;
-                        PlaySnd(_sndPeg, 0.35f, pitch);
+                        PlaySnd(Sfx.Pop, 0.35f, pitch);
                         _pegSoundCooldown = 0.025f;
                     }
                 }
@@ -600,16 +561,16 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         // Audio & screen shake
         if (mult >= 5m)
         {
-            PlaySnd(_sndBigWin, 0.85f, mult >= 25m ? 1.08f : 1.0f);
+            PlaySnd(Sfx.BigWin, 0.85f, mult >= 25m ? 1.08f : 1.0f);
             if (mult >= 10m) _screenShake = Math.Min(1f, _screenShake + 0.65f);
         }
         else if (mult >= 1m)
         {
-            PlaySnd(_sndWin, 0.65f, 1.0f);
+            PlaySnd(Sfx.Win, 0.65f, 1.0f);
         }
         else
         {
-            PlaySnd(_sndLoss, 0.5f, 1.0f);
+            PlaySnd(Sfx.Loss, 0.5f, 1.0f);
         }
     }
 

@@ -67,18 +67,6 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private Texture2D _texBannerMegaWin;
     private Texture2D _texBannerSensational;
 
-    // Audio SFX
-    private Sound _sndSpin;
-    private Sound _sndReelDrop;
-    private Sound _sndMatchPop;
-    private Sound _sndTumble;
-    private Sound _sndBombExplode;
-    private Sound _sndWinChime;
-    private Sound _sndBigWin;
-    private Sound _sndUiClick;
-    private Sound _sndError;
-    private bool _isAudioLoaded;
-
     // Grid Data
     private readonly SlotCell[,] _grid = new SlotCell[Cols, Rows];
 
@@ -196,51 +184,15 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         _texBannerBigWin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_bigwin.png");
         _texBannerMegaWin = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_megawin.png");
         _texBannerSensational = UiImageButton.LoadTexture("scenes/Minigames/Slots/assets/banner_sensational.png");
-
-        LoadAudio();
     }
 
-    private void LoadAudio()
+    private static void PlaySnd(Sfx sfx, float volume = 1f, float pitch = 1f)
     {
-        if (_isAudioLoaded || !Raylib.IsAudioDeviceReady()) return;
-
-        _sndSpin = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_spin.wav");
-        _sndReelDrop = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_reel_drop.wav");
-        _sndMatchPop = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_match_pop.wav");
-        _sndTumble = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_tumble.wav");
-        _sndBombExplode = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bomb_explode.wav");
-        _sndWinChime = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_win_chime.wav");
-        _sndBigWin = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_bigwin.wav");
-        _sndUiClick = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_ui_click.wav");
-        _sndError = CasinoSfx.LoadSound("scenes/Minigames/Slots/assets/audio/sfx_error.wav");
-        _isAudioLoaded = true;
-    }
-
-    private void UnloadAudio()
-    {
-        if (!_isAudioLoaded) return;
-
-        CasinoSfx.UnloadSound(ref _sndSpin);
-        CasinoSfx.UnloadSound(ref _sndReelDrop);
-        CasinoSfx.UnloadSound(ref _sndMatchPop);
-        CasinoSfx.UnloadSound(ref _sndTumble);
-        CasinoSfx.UnloadSound(ref _sndBombExplode);
-        CasinoSfx.UnloadSound(ref _sndWinChime);
-        CasinoSfx.UnloadSound(ref _sndBigWin);
-        CasinoSfx.UnloadSound(ref _sndUiClick);
-        CasinoSfx.UnloadSound(ref _sndError);
-        _isAudioLoaded = false;
-    }
-
-    private void PlaySnd(Sound sound, float volume = 1f, float pitch = 1f)
-    {
-        if (!_isAudioLoaded) return;
-        CasinoSfx.PlaySound(sound, volume, pitch);
+        CasinoSfx.PlayGlobal(sfx, volume, pitch);
     }
 
     public void Start()
     {
-        LoadAudio();
         IsFinished = false;
         WantsDeposit = false;
         _showOutOfCoinsModal = false;
@@ -258,7 +210,8 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         IsFinished = true;
         _autoSpin = false;
         _fx.Clear();
-        UnloadAudio();
+        CasinoSfx.StopGlobal(Sfx.Spin);
+        CasinoSfx.StopGlobal(Sfx.BigWin);
     }
 
     private SlotSymbolType GetRandomSymbol(bool isTumble = false, int combo = 1)
@@ -373,13 +326,13 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         if (UiImageButton.WasClicked(TurboBtnRect))
         {
             _turboMode = !_turboMode;
-            PlaySnd(_sndUiClick, 0.65f);
+            PlaySnd(Sfx.Click, 0.65f);
         }
 
         if (UiImageButton.WasClicked(AutoBtnRect))
         {
             _autoSpin = !_autoSpin;
-            PlaySnd(_sndUiClick, 0.65f);
+            PlaySnd(Sfx.Click, 0.65f);
             if (_autoSpin && _state == SlotsState.Idle)
             {
                 TryTriggerSpin();
@@ -389,7 +342,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         {
             // Clicking STOP while Auto is running immediately stops Auto!
             _autoSpin = false;
-            PlaySnd(_sndUiClick, 0.65f);
+            PlaySnd(Sfx.Click, 0.65f);
         }
 
         // State Machine
@@ -444,7 +397,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             if (_betIndex > 0)
             {
                 _betIndex--;
-                PlaySnd(_sndUiClick, 0.65f);
+                PlaySnd(Sfx.Click, 0.65f);
             }
         }
 
@@ -454,7 +407,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             if (_betIndex < BetPresets.Length - 1)
             {
                 _betIndex++;
-                PlaySnd(_sndUiClick, 0.65f);
+                PlaySnd(Sfx.Click, 0.65f);
             }
         }
 
@@ -464,7 +417,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             if (UiImageButton.WasClicked(GetBetPresetRect(i)))
             {
                 _betIndex = i;
-                PlaySnd(_sndUiClick, 0.65f);
+                PlaySnd(Sfx.Click, 0.65f);
             }
         }
     }
@@ -475,7 +428,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         {
             _autoSpin = false;
             _showOutOfCoinsModal = true;
-            PlaySnd(_sndError, 0.9f);
+            PlaySnd(Sfx.Error, 0.9f);
             return;
         }
 
@@ -514,7 +467,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
 
         _state = SlotsState.DroppingNewSpin;
-        PlaySnd(_sndSpin, 0.85f);
+        PlaySnd(Sfx.Spin, 0.85f);
     }
 
     private int GetRandomBombMultiplier()
@@ -556,7 +509,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         if (allLanded)
         {
-            PlaySnd(_sndReelDrop, 0.85f);
+            PlaySnd(Sfx.Pop, 0.85f, 0.85f);
             _state = SlotsState.Evaluating;
         }
     }
@@ -619,7 +572,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             _stateTimer = _turboMode ? 0.35f : 0.65f;
             _state = SlotsState.ExplodingWins;
             float pitch = Math.Min(1.8f, 1.0f + (_tumbleCombo - 1) * 0.08f);
-            PlaySnd(_sndMatchPop, 0.85f, pitch);
+            PlaySnd(Sfx.Pop, 0.85f, pitch);
         }
         else
         {
@@ -768,7 +721,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         _state = SlotsState.Tumbling;
         float tumblePitch = Math.Min(1.6f, 1.0f + (_tumbleCombo - 1) * 0.06f);
-        PlaySnd(_sndTumble, 0.75f, tumblePitch);
+        PlaySnd(Sfx.Launch, 0.75f, tumblePitch);
     }
 
     private void UpdateTumbling(float deltaTime)
@@ -808,7 +761,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         _stateTimer -= deltaTime;
         if (_stateTimer <= 0f)
         {
-            PlaySnd(_sndBombExplode, 0.95f);
+            PlaySnd(Sfx.Boom, 0.95f);
 
             // Detonate active bombs!
             int totalBombMult = 0;
@@ -848,7 +801,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             // Win celebration check
             if (_roundWin >= CurrentBet * 10m)
             {
-                PlaySnd(_sndBigWin, 0.95f);
+                PlaySnd(Sfx.BigWin, 0.95f);
                 _state = SlotsState.WinCelebration;
                 _celebrationTimer = 3.0f;
 
@@ -873,7 +826,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
             else
             {
-                PlaySnd(_sndWinChime, 0.85f);
+                PlaySnd(Sfx.Win, 0.85f);
             }
         }
 
