@@ -9,41 +9,42 @@ internal static class BaccaratRenderer
 {
     public const float CardWidth = 138f;
     public const float CardHeight = 195f;
+    private static Texture2D _bgTex;
+    private static bool _bgLoaded;
 
     public static void DrawTableBackground()
     {
-        // Deep mahogany / dark navy outer backdrop
-        Raylib.ClearBackground(new Color(14, 18, 28, 255));
+        if (!_bgLoaded)
+        {
+            _bgTex = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
+            _bgLoaded = true;
+        }
 
-        // Luxury emerald-teal velvet table felt ellipse & inner frame
+        CasinoArt.DrawBgNinePatch(_bgTex);
+
+        //main white table card
         Rectangle outerRail = new(27, 102, GameCanvas.Width - 54, 726);
-        Raylib.DrawRectangleRounded(outerRail, 0.06f, 10, new Color(46, 22, 18, 255));
-        Raylib.DrawRectangleRoundedLinesEx(outerRail, 0.06f, 10, 3.75f, new Color(186, 145, 58, 175));
+        Raylib.DrawRectangleRounded(outerRail, 0.04f, 10, Color.White);
+        Raylib.DrawRectangleRoundedLinesEx(outerRail, 0.04f, 10, 2f, new Color(210, 214, 220, 255));
 
-        Rectangle feltRect = new(42, 114, GameCanvas.Width - 84, 702);
-        Raylib.DrawRectangleRounded(feltRect, 0.055f, 10, new Color(13, 62, 48, 255));
+        //subtle light-gray inner mat
+        Rectangle innerMat = new(45, 118, GameCanvas.Width - 90, 694);
+        Raylib.DrawRectangleRounded(innerMat, 0.035f, 10, new Color(248, 249, 251, 255));
+        Raylib.DrawRectangleRoundedLinesEx(innerMat, 0.035f, 10, 2f, new Color(230, 233, 238, 255));
 
-        // Subtle spotlight sheen in center of felt
-        Raylib.DrawEllipse(GameCanvas.Width / 2, 435, 660, 262, new Color(22, 92, 70, 95));
-        Raylib.DrawEllipse(GameCanvas.Width / 2, 435, 435, 172, new Color(30, 112, 85, 65));
+        //subtle center divider line
+        Raylib.DrawLine(960, 233, 960, 533, new Color(220, 224, 230, 255));
 
-        // Inner gold decorative felt border
-        Rectangle innerLine = new(57, 129, GameCanvas.Width - 114, 672);
-        Raylib.DrawRectangleRoundedLinesEx(innerLine, 0.05f, 10, 2.25f, new Color(235, 195, 75, 95));
-
-        // Subtle curved table center divider line
-        Raylib.DrawLine(960, 233, 960, 533, new Color(235, 195, 75, 45));
-
-        // Subtle embossed casino felt watermark
-        UiFont.DrawCenteredText("PUNTO BANCO  •  8-DECK SHOE  •  TIE PAYS 8:1  •  PAIRS PAY 11:1", 528, 16.5f, new Color(240, 215, 130, 85), isBold: true);
+        //subtle table watermark
+        UiFont.DrawCenteredText("PUNTO BANCO  |  8-DECK SHOE  |  TIE PAYS 8:1  |  PAIRS PAY 11:1", 522, 16.5f, new Color(140, 146, 158, 255), isBold: true);
     }
 
     public static void DrawRoadmapPanel(Rectangle rect, IReadOnlyList<BaccaratRoundRecord> history)
     {
-        Raylib.DrawRectangleRounded(rect, 0.14f, 6, new Color(11, 16, 28, 235));
-        Raylib.DrawRectangleRoundedLinesEx(rect, 0.14f, 6, 2.25f, new Color(235, 195, 75, 130));
+        Raylib.DrawRectangleRounded(rect, 0.14f, 6, Color.White);
+        Raylib.DrawRectangleRoundedLinesEx(rect, 0.14f, 6, 2f, new Color(210, 214, 220, 255));
 
-        // Left stats summary column inside roadmap
+        //left stats summary column inside roadmap
         int pWins = 0, bWins = 0, ties = 0;
         for (int i = 0; i < history.Count; i++)
         {
@@ -56,33 +57,33 @@ internal static class BaccaratRenderer
         }
 
         float sx = rect.X + 18;
-        UiFont.DrawText("BEAD ROAD", sx, rect.Y + 10.5f, 15, Color.Gold, isBold: true);
+        UiFont.DrawText("BEAD ROAD", sx, rect.Y + 10.5f, 15, new Color(220, 102, 38, 255), isBold: true);
         DrawMiniCounter(sx, rect.Y + 33, "P", pWins, new Color(37, 99, 235, 255));
         DrawMiniCounter(sx + 72, rect.Y + 33, "B", bWins, new Color(220, 38, 38, 255));
         DrawMiniCounter(sx, rect.Y + 69, "T", ties, new Color(22, 163, 74, 255));
-        UiFont.DrawText($"#{history.Count}", sx + 72, rect.Y + 72, 18, new Color(160, 175, 195, 255), isBold: true);
+        UiFont.DrawText($"#{history.Count}", sx + 72, rect.Y + 72, 18, new Color(30, 35, 45, 255), isBold: true);
 
-        // Bead Plate Grid: 4 rows x 22 columns (fills top-to-bottom per column)
+        //bead plate grid: 4 rows x 22 columns (fills top-to-bottom per column)
         const int rows = 4;
         const int cols = 22;
         float cellSize = 23.25f;
         float gridX = rect.X + 162;
         float gridY = rect.Y + 9;
 
-        // Grid background
-        Raylib.DrawRectangle((int)gridX, (int)gridY, (int)(cols * cellSize), (int)(rows * cellSize), new Color(18, 24, 38, 255));
+        //grid background
+        Raylib.DrawRectangle((int)gridX, (int)gridY, (int)(cols * cellSize), (int)(rows * cellSize), new Color(245, 246, 248, 255));
         for (int c = 0; c <= cols; c++)
         {
             float lx = gridX + c * cellSize;
-            Raylib.DrawLine((int)lx, (int)gridY, (int)lx, (int)(gridY + rows * cellSize), new Color(255, 255, 255, 16));
+            Raylib.DrawLine((int)lx, (int)gridY, (int)lx, (int)(gridY + rows * cellSize), new Color(220, 224, 230, 255));
         }
         for (int r = 0; r <= rows; r++)
         {
             float ly = gridY + r * cellSize;
-            Raylib.DrawLine((int)gridX, (int)ly, (int)(gridX + cols * cellSize), (int)ly, new Color(255, 255, 255, 16));
+            Raylib.DrawLine((int)gridX, (int)ly, (int)(gridX + cols * cellSize), (int)ly, new Color(220, 224, 230, 255));
         }
 
-        // Show most recent (rows * cols) rounds in chronological left-to-right columns
+        //show most recent (rows * cols) rounds in chronological left-to-right columns
         int maxCells = rows * cols;
         int startIndex = Math.Max(0, history.Count - maxCells);
         int visibleCount = history.Count - startIndex;
@@ -115,7 +116,7 @@ internal static class BaccaratRenderer
                 Raylib.DrawCircleLines((int)cx, (int)cy, 9.75f, Color.Gold);
             }
 
-            // Tiny pair dots (authentic Macau Bead Plate: top-left red = Banker Pair, bottom-right blue = Player Pair)
+            //tiny pair dots (authentic macau bead plate: top-left red = banker pair, bottom-right blue = player pair)
             if (rec.BankerPair)
             {
                 Raylib.DrawCircleV(new Vector2(cx - 7.2f, cy - 7.2f), 3.45f, new Color(255, 90, 90, 255));
@@ -139,11 +140,11 @@ internal static class BaccaratRenderer
     public static void DrawAnimatedCard(
         Card card,
         Vector2 centerPos,
-        float flipProgress, // 0 = face down, 1 = face up
+        float flipProgress, //0 = face down, 1 = face up
         bool rotatedSideways,
         bool highlightGold = false)
     {
-        // Horizontal scale simulates 3D flip across flipProgress = 0.5
+        //horizontal scale simulates 3d flip across flipprogress = 0.5
         float scaleX = MathF.Abs(MathF.Cos(Math.Clamp(flipProgress, 0f, 1f) * MathF.PI));
         scaleX = Math.Max(0.05f, scaleX);
         bool showFront = flipProgress >= 0.5f;
@@ -152,7 +153,7 @@ internal static class BaccaratRenderer
         float h = (rotatedSideways ? CardWidth : CardHeight) * (rotatedSideways ? scaleX : 1f);
         Rectangle rect = new(centerPos.X - w * 0.5f, centerPos.Y - h * 0.5f, w, h);
 
-        // Drop shadow
+        //drop shadow
         Raylib.DrawRectangleRounded(
             new Rectangle(rect.X + 4, rect.Y + 6, rect.Width, rect.Height),
             0.12f, 8, new Color(0, 0, 0, 125));
@@ -163,32 +164,32 @@ internal static class BaccaratRenderer
             return;
         }
 
-        // Crisp ivory card face
+        //crisp ivory card face
         Raylib.DrawRectangleRounded(rect, 0.12f, 8, new Color(252, 250, 244, 255));
         Raylib.DrawRectangleRoundedLinesEx(rect, 0.12f, 8, highlightGold ? 2.8f : 1.5f,
             highlightGold ? Color.Gold : new Color(185, 178, 162, 255));
 
-        // Only draw card ink once flip isn't razor-thin
+        //only draw card ink once flip isn't razor-thin
         if (scaleX < 0.25f) return;
 
         bool isRed = card.Suit is Suit.Hearts or Suit.Diamonds;
         Color ink = isRed ? new Color(205, 28, 42, 255) : new Color(22, 28, 42, 255);
         string rankStr = GetRankSymbol(card.Rank);
 
-        // Subtle inner pinstripe frame
+        //subtle inner pinstripe frame
         Rectangle inner = new(rect.X + 7.5f, rect.Y + 7.5f, Math.Max(3, rect.Width - 15), Math.Max(3, rect.Height - 15));
         Raylib.DrawRectangleRoundedLinesEx(inner, 0.08f, 6, 1.5f, new Color(210, 195, 160, 110));
 
-        // Corner index (top-left)
+        //corner index (top-left)
         float rankSize = rotatedSideways ? 30f : 33f;
         UiFont.DrawText(rankStr, rect.X + 12, rect.Y + 9, rankSize, ink, isBold: true);
         DrawSuitShape(card.Suit, new Vector2(rect.X + 25.5f, rect.Y + 52.5f), 9.75f, ink);
 
-        // Center large suit emblem
+        //center large suit emblem
         Vector2 mid = new(rect.X + rect.Width * 0.5f, rect.Y + rect.Height * 0.5f);
         DrawSuitShape(card.Suit, mid, rotatedSideways ? 24f : 31.5f, ink);
 
-        // Bottom-right corner rank
+        //bottom-right corner rank
         Vector2 rSize = UiFont.MeasureText(rankStr, rankSize, isBold: true);
         UiFont.DrawText(rankStr, rect.X + rect.Width - rSize.X - 12, rect.Y + rect.Height - rSize.Y - 9, rankSize, ink, isBold: true);
         DrawSuitShape(card.Suit, new Vector2(rect.X + rect.Width - 25.5f, rect.Y + rect.Height - 51), 9.75f, ink);
@@ -196,7 +197,7 @@ internal static class BaccaratRenderer
 
     private static void DrawCardBack(Rectangle rect)
     {
-        // Royal crimson & gold casino back
+        //royal crimson & gold casino back
         Raylib.DrawRectangleRounded(rect, 0.12f, 8, new Color(248, 246, 240, 255));
         Rectangle inner = new(rect.X + 7.5f, rect.Y + 7.5f, Math.Max(3, rect.Width - 15), Math.Max(3, rect.Height - 15));
         Raylib.DrawRectangleRounded(inner, 0.08f, 6, new Color(138, 18, 38, 255));
@@ -298,20 +299,20 @@ internal static class BaccaratRenderer
         byte alpha = affordable ? (byte)255 : (byte)95;
         Color body = new(mainColor.R, mainColor.G, mainColor.B, alpha);
 
-        // Selected glow ring
+        //selected glow ring
         if (selected)
         {
             Raylib.DrawCircleV(center, radius + 5.5f, new Color(255, 215, 0, 120));
             Raylib.DrawCircleLines((int)center.X, (int)center.Y, radius + 5.5f, Color.Gold);
         }
 
-        // Shadow
+        //shadow
         Raylib.DrawCircleV(center + new Vector2(0, 4), radius, new Color(0, 0, 0, 110));
 
-        // Base chip disc
+        //base chip disc
         Raylib.DrawCircleV(center, radius, body);
 
-        // 6 white casino edge notches
+        //6 white casino edge notches
         for (int i = 0; i < 6; i++)
         {
             float ang = i * (MathF.PI / 3f);
@@ -320,7 +321,7 @@ internal static class BaccaratRenderer
             Raylib.DrawLineEx(p1, p2, 4.5f, new Color(255, 255, 255, affordable ? 225 : 80));
         }
 
-        // Inner ring & center recess
+        //inner ring & center recess
         Raylib.DrawCircleV(center, radius * 0.72f, new Color(
             (byte)Math.Max(0, mainColor.R - 18),
             (byte)Math.Max(0, mainColor.G - 18),
@@ -348,7 +349,7 @@ internal static class BaccaratRenderer
             DrawCasinoChip(pos, 27f, topVal, selected: false, affordable: true);
         }
 
-        // Crisp pill below chip stack showing exact bet
+        //crisp pill below chip stack showing exact bet
         string label = $"{amount:0.##}";
         float w = Math.Max(78f, UiFont.MeasureText(label, 19.5f, isBold: true).X + 24f);
         Rectangle pill = new(center.X - w * 0.5f, center.Y + 27f, w, 33f);

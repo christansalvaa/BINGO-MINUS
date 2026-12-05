@@ -1,8 +1,8 @@
-// European (single-zero) Roulette minigame.
-// Flow: Betting -> Spinning -> Result -> (NEW ROUND) -> Betting ...
-//  * Chips are taken from the wallet as soon as they are placed; UNDO/CLEAR/leaving refunds them.
-//  * The winning number is picked when the spin starts, then the wheel/ball animation is built to land on it.
-//  * Winnings are paid when the ball settles (or immediately if the player leaves mid-spin).
+//european (single-zero) roulette minigame.
+//flow: betting -> spinning -> result -> (new round) -> betting ...
+//* chips are taken from the wallet as soon as they are placed; undo/clear/leaving refunds them.
+//* the winning number is picked when the spin starts, then the wheel/ball animation is built to land on it.
+//* winnings are paid when the ball settles (or immediately if the player leaves mid-spin).
 
 using System.Numerics;
 using Raylib_cs;
@@ -19,14 +19,14 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
     private readonly CurrencyManager _currency;
     private readonly RouletteBetBook _book = new();
     private readonly CasinoSfx _sfx = new();
-    private readonly List<int> _history = [];              // newest first
+    private readonly List<int> _history = [];              //newest first
     private List<(RouletteBetSpot Spot, decimal Amount)> _lastBets = [];
 
     private RouletteState _state;
     private int _selectedChip = 1;
     private bool _showOutOfCoins;
 
-    // Round data
+    //round data
     private int _result;
     private int? _winningNumber;
     private decimal _lastWin;
@@ -35,7 +35,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
     private float _flashTimer;
     private string _flashText = "";
 
-    // Animation
+    //animation
     private float _spinTime;
     private float _wheelAngle;
     private float _wheelStartAngle;
@@ -74,14 +74,14 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
 
     public void Stop()
     {
-        // Leaving mid-spin must not dodge a loss (or a win): settle the round first.
+        //leaving mid-spin must not dodge a loss (or a win): settle the round first.
         if (_state == RouletteState.Spinning)
         {
             SettleRound();
         }
         else if (_state == RouletteState.Betting && _book.HasBets)
         {
-            // Chips that were never spun go back to the wallet.
+            //chips that were never spun go back to the wallet.
             decimal refund = _book.Clear();
             if (refund > 0m) _currency.Add(refund);
         }
@@ -90,7 +90,6 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         _sfx.Unload();
     }
 
-    // ---------------------------------------------------------------------------------------
     public void Update(float deltaTime)
     {
         if (IsFinished) return;
@@ -135,7 +134,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // --- Betting ---------------------------------------------------------------------------
+    //betting
     private void UpdateBetting()
     {
         for (int i = 0; i < CasinoChips.Values.Length; i++)
@@ -197,7 +196,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
             Flash("NOT ENOUGH COINS");
             _sfx.Play(Sfx.Error, 0.6f);
 
-            // Nothing left to bet with at all -> offer a deposit.
+            //nothing left to bet with at all -> offer a deposit.
             if (_currency.Balance < CasinoChips.MinChip && !_book.HasBets)
             {
                 _showOutOfCoins = true;
@@ -249,7 +248,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         _sfx.Play(Sfx.Click, 0.6f);
     }
 
-    // --- Spinning --------------------------------------------------------------------------
+    //spinning
     private void StartSpin()
     {
         _lastBets = _book.Snapshot();
@@ -261,7 +260,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         _showBall = true;
         SetMessage("NO MORE BETS...", Color.Gold);
 
-        // The wheel turns clockwise a few times; the ball laps the other way and drops into the winning pocket.
+        //the wheel turns clockwise a few times; the ball laps the other way and drops into the winning pocket.
         _wheelStartAngle = _wheelAngle;
         _wheelTotalTurn = (3f + (float)Random.Shared.NextDouble() * 1.5f) * 360f;
         _ballExtraTurn = (7f + (float)Random.Shared.NextDouble() * 2f) * 360f;
@@ -280,13 +279,13 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         float finalWheel = _wheelStartAngle + _wheelTotalTurn;
         _wheelAngle = _wheelStartAngle + _wheelTotalTurn * wheelEase;
 
-        // The ball ends exactly on the winning pocket of the (by then stopped) wheel.
+        //the ball ends exactly on the winning pocket of the (by then stopped) wheel.
         float step = 360f / RouletteRules.PocketCount;
         float pocketCenter = (RouletteRules.PocketIndexOf(_result) + 0.5f) * step;
         float finalBall = finalWheel + pocketCenter;
         _ballAngle = finalBall + _ballExtraTurn * (1f - ballEase);
 
-        // The ball stays on the outer track, then drops inward during the last third.
+        //the ball stays on the outer track, then drops inward during the last third.
         float drop = Math.Clamp((p - 0.62f) / 0.38f, 0f, 1f);
         _ballRadius = RouletteUI.BallTrackR + (RouletteUI.BallPocketR - RouletteUI.BallTrackR) * drop * drop;
 
@@ -327,7 +326,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // --- Result ----------------------------------------------------------------------------
+    //result
     private void UpdateResult()
     {
         if (UiButton.WasClicked(RouletteUI.BtnSpin))
@@ -341,7 +340,7 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // Clears the settled bets from the table (they are already paid out) and reopens betting.
+    //clears the settled bets from the table (they are already paid out) and reopens betting.
     private void NewRound()
     {
         _book.Clear();
@@ -356,7 +355,6 @@ public sealed class RouletteMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // ---------------------------------------------------------------------------------------
     private void SetMessage(string text, Color color)
     {
         _message = text;

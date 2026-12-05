@@ -1,6 +1,6 @@
 namespace BINGO_MINUS;
 
-// Stores and updates the shared player balance; new minigames do not need to edit this.
+//stores and updates the shared player balance; new minigames do not need to edit this.
 public sealed class CurrencyManager
 {
     public decimal Balance { get; private set; }

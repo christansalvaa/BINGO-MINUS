@@ -10,7 +10,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private const decimal MinimumBet = 1m;
     private const decimal DefaultStartingBet = 10m;
 
-    // Viewport coordinates (1920 x 1080) - 2-column wireframe layout
+    //viewport coordinates (1920 x 1080) - 2-column wireframe layout
     private const float ArenaX = 75f;
     private const float ArenaY = 105f;
     private const float ArenaWidth = 1210f;
@@ -19,20 +19,20 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private readonly CurrencyManager _currency;
     private readonly Random _rand = new();
 
-    // Textures
+    //textures
     private Texture2D _texBg;
     private Texture2D _texPlane;
-    private Texture2D _texPropeller;
+    private Texture2D _texExplosion;
     private Texture2D _texSmoke;
     private Texture2D _texBtnAction;
 
-    // Game States
+    //game states
     private enum FlightState
     {
-        Idle,       // Waiting on runway for player to click BET / LAUNCH
-        TakingOff,  // Quick launch rev-up (0.35s)
-        InFlight,   // Climbing smoothly along exponential flight path
-        Crashed     // Flew away / exploded
+        Idle,       //waiting on runway for player to click bet / launch
+        TakingOff,  //quick launch rev-up (0.35s)
+        InFlight,   //climbing smoothly along exponential flight path
+        Crashed     //flew away / exploded
     }
 
     private FlightState _state = FlightState.Idle;
@@ -40,7 +40,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private decimal _multiplier = 1.00m;
     private decimal _crashPoint = 1.00m;
 
-    // Betting & Winnings
+    //betting & winnings
     private decimal _bet = DefaultStartingBet;
     private bool _hasActiveBet;
     private bool _hasCashedOut;
@@ -51,23 +51,23 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private string _lastRoundOutcomeText = "";
     private Color _lastRoundOutcomeColor = Color.Lime;
 
-    // Auto-Cashout Settings
+    //auto-cashout settings
     private bool _autoCashoutEnabled = false;
     private decimal _autoCashoutTarget = 2.00m;
 
-    // History Strip (Last 8 rounds) & Session Stats
+    //history strip (last 8 rounds) & session stats
     private readonly List<decimal> _history = [1.84m, 1.00m, 3.42m, 1.25m, 12.50m, 1.10m, 2.05m];
     private int _roundsPlayed;
     private decimal _bestWinMultiplier;
     private decimal _netProfit;
 
-    // Visual FX & Animation
-    private float _propellerAngle;
+    //visual fx & animation
+    private float _explosionTimer = -1f;
     private float _screenShake;
     private readonly List<CrashParticle> _particles = [];
     private readonly List<Vector2> _trailPoints = [];
 
-    // Flight plane screen position
+    //flight plane screen position
     private Vector2 _planePos = new(ArenaX + 120f, ArenaY + ArenaHeight - 90f);
     private float _planeRotation = 0f;
 
@@ -85,7 +85,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         _texBg = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
         _texPlane = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/plane.png");
-        _texPropeller = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/propeller.png");
+        _texExplosion = UiImageButton.LoadTexture("scenes/UI/assets/explosion_sheet.png");
         _texSmoke = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/smoke_particle.png");
         _texBtnAction = UiImageButton.LoadTexture("scenes/Minigames/Crash/assets/btn_crash_action.png");
     }
@@ -137,7 +137,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         if (IsFinished) return;
 
-        // If Out of Coins modal is active, handle modal input and freeze background controls
+        //if out of coins modal is active, handle modal input and freeze background controls
         if (_showOutOfCoinsModal)
         {
             switch (OutOfCoinsModal.Update())
@@ -159,13 +159,13 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             return;
         }
 
-        // Screen shake decay
+        //screen shake decay
         if (_screenShake > 0f)
         {
             _screenShake = Math.Max(0f, _screenShake - deltaTime * 2.5f);
         }
 
-        // Update active particles
+        //update active particles
         for (int i = _particles.Count - 1; i >= 0; i--)
         {
             _particles[i].Update(deltaTime);
@@ -175,11 +175,12 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Animated spinning propeller
-        float propSpeed = _state == FlightState.InFlight ? 2800f : _state == FlightState.TakingOff ? 1600f : 500f;
-        _propellerAngle = (_propellerAngle + propSpeed * deltaTime) % 360f;
+        if (_explosionTimer >= 0f && _explosionTimer < 0.56f)
+        {
+            _explosionTimer += deltaTime;
+        }
 
-        // State Machine
+        //state machine
         switch (_state)
         {
             case FlightState.Idle:
@@ -196,18 +197,18 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
                 break;
         }
 
-        // Process Dashboard UI clicks (Bet presets, Auto-cashout, etc.)
+        //process dashboard ui clicks (bet presets, auto-cashout, etc.)
         UpdateDashboardControls();
     }
 
     private void UpdateIdle()
     {
-        // Plane gently idles on runway
+        //plane gently idles on runway
         float idleBob = MathF.Sin((float)Raylib.GetTime() * 3f) * 2f;
         _planePos = new Vector2(ArenaX + 80f, ArenaY + ArenaHeight - 65f + idleBob);
         _planeRotation = 0f;
 
-        // Spacebar shortcut to launch
+        //spacebar shortcut to launch
         if (Raylib.IsKeyPressed(KeyboardKey.Space))
         {
             TriggerLaunch();
@@ -241,8 +242,8 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         _trailPoints.Clear();
         _particles.Clear();
 
-        // Calculate Crash Point with Aviator math (~94% RTP, 100.00x Maximum Cap):
-        // 3.5% chance of instant blowup right off the runway (1.00x)
+        //calculate crash point with aviator math (~94% rtp, 100.00x maximum cap):
+        //3.5% chance of instant blowup right off the runway (1.00x)
         int instantRoll = _rand.Next(1000);
         if (instantRoll < 35)
         {
@@ -250,7 +251,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         }
         else
         {
-            // Standard inverse crash distribution capped at 100.00x:
+            //standard inverse crash distribution capped at 100.00x:
             double u = _rand.NextDouble();
             u = Math.Max(0.0001, u);
             double rawCrash = 0.94 / (1.0 - u * (1.0 - 0.94 / 100.0));
@@ -271,7 +272,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
             CasinoSfx.PlayGlobal(Sfx.EngineLoop, 0.5f);
 
-            // If crashed immediately at 1.00x ("Auto blowup at start")
+            //if crashed immediately at 1.00x ("auto blowup at start")
             if (_crashPoint <= 1.00m)
             {
                 TriggerCrash();
@@ -283,13 +284,13 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         _flightTime += deltaTime;
 
-        // Fast Casino Aviator Multiplier Curve (~22.7s to 100.00x):
-        // 1.5x at ~2.5s, 2.0x at ~3.5s, 10x at ~9s, 50x at ~17.5s, 100x at ~22.7s
+        //fast casino aviator multiplier curve (~22.7s to 100.00x):
+        //1.5x at ~2.5s, 2.0x at ~3.5s, 10x at ~9s, 50x at ~17.5s, 100x at ~22.7s
         double t = _flightTime;
         double currentMult = 1.00 + 0.08 * t + 0.04 * t * t + 0.0065 * t * t * t;
         _multiplier = Math.Min(100.00m, Math.Round((decimal)currentMult, 2));
 
-        // Propeller sound pitch shift with rising multiplier
+        //propeller sound pitch shift with rising multiplier
         float pitch = Math.Clamp(0.85f + (float)(_multiplier - 1.00m) * 0.035f, 0.85f, 2.5f);
         CasinoSfx.SetPitchGlobal(Sfx.EngineLoop, pitch);
         if (!CasinoSfx.IsPlayingGlobal(Sfx.EngineLoop))
@@ -297,13 +298,13 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             CasinoSfx.PlayGlobal(Sfx.EngineLoop, 0.5f, pitch);
         }
 
-        // Auto-Cashout Check
+        //auto-cashout check
         if (_hasActiveBet && !_hasCashedOut && _autoCashoutEnabled && _multiplier >= _autoCashoutTarget)
         {
             PerformCashOut();
         }
 
-        // Check Crash Hit
+        //check crash hit
         if (_multiplier >= _crashPoint)
         {
             _multiplier = _crashPoint;
@@ -311,38 +312,38 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             return;
         }
 
-        // Spacebar cash out shortcut
+        //spacebar cash out shortcut
         if (_hasActiveBet && !_hasCashedOut && Raylib.IsKeyPressed(KeyboardKey.Space))
         {
             PerformCashOut();
         }
 
-        // Calculate Plane Flight Coordinates across radar screen
-        // Dynamic Logarithmic Climb: Maps trajectory smoothly from 1.00x at runway to 100.00x at ceiling
-        // ln(1.00) = 0, ln(100.0) ~= 4.605
+        //calculate plane flight coordinates across radar screen
+        //dynamic logarithmic climb: maps trajectory smoothly from 1.00x at runway to 100.00x at ceiling
+        //ln(1.00) = 0, ln(100.0) ~= 4.605
         float logProgress = Math.Clamp(MathF.Log(Math.Max(1.0001f, (float)_multiplier)) / 4.60517f, 0f, 1f);
 
-        // Gentle easing for smooth takeoff and apex ceiling approach
+        //gentle easing for smooth takeoff and apex ceiling approach
         float easeX = MathF.Pow(logProgress, 0.85f);
         float easeY = MathF.Pow(logProgress, 0.95f);
 
         float targetX = ArenaX + 120f + easeX * (ArenaWidth - 330f);
         float targetY = (ArenaY + ArenaHeight - 97.5f) - easeY * (ArenaHeight - 165f);
 
-        // Small turbulent vibration
+        //small turbulent vibration
         float turbulence = MathF.Sin(_flightTime * 14f) * 3.75f;
         _planePos = new Vector2(targetX, targetY + turbulence);
 
-        // Tangent angle of climb
+        //tangent angle of climb
         _planeRotation = -16f - (1f - easeY) * 12f;
 
-        // Record flight trail points
+        //record flight trail points
         if (_trailPoints.Count == 0 || Vector2.Distance(_trailPoints[^1], _planePos) > 18f)
         {
             _trailPoints.Add(_planePos);
         }
 
-        // Emit exhaust smoke particles
+        //emit exhaust smoke particles
         if (_rand.Next(10) < 6)
         {
             Vector2 exhaustPos = _planePos + new Vector2(-42f, 8f);
@@ -379,7 +380,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
         PlaySnd(Sfx.Win, 0.95f);
 
-        // Spawn gold victory sparkle fountain
+        //spawn gold victory sparkle fountain
         for (int i = 0; i < 24; i++)
         {
             float angle = (float)_rand.NextDouble() * MathF.PI * 2f;
@@ -397,6 +398,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private void TriggerCrash()
     {
         _state = FlightState.Crashed;
+        _explosionTimer = 0f;
         StopEngineAudio();
         PlaySnd(Sfx.Boom, 1.0f);
         _screenShake = 0.65f;
@@ -412,11 +414,11 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             _bet = Math.Max(MinimumBet, _currency.Balance);
         }
 
-        // Push to history ribbon (keep last 8)
+        //push to history ribbon (keep last 8)
         _history.Insert(0, _crashPoint);
         if (_history.Count > 8) _history.RemoveAt(_history.Count - 1);
 
-        // Spawn crash explosion burst
+        //spawn crash explosion burst
         for (int i = 0; i < 40; i++)
         {
             float angle = (float)_rand.NextDouble() * MathF.PI * 2f;
@@ -434,17 +436,17 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
     private void UpdateCrashed()
     {
-        // Plane rests in crashed state until player clicks BET or changes bet
+        //plane rests in crashed state until player clicks bet or changes bet
     }
 
-    // ==================== 2-COLUMN DASHBOARD LAYOUT CONSTANTS (1920 x 1080) ====================
-    // Bottom-Left: History & Statistics + Auto Cash Out
+    //2-column dashboard layout constants (1920 x 1080)
+    //bottom-left: history & statistics + auto cash out
     private static readonly Rectangle StatsAutoRect = new(75, 750, 1210, 300);
 
-    // Top-Right: Big Bet / Cash Out Action Button (Exact 530 x 500 px canvas size)
+    //top-right: big bet / cash out action button (exact 530 x 500 px canvas size)
     private static readonly Rectangle ActionBtnRect = new(1315, 105, 530, 500);
 
-    // Bottom-Right: Adjust Bet Size Card
+    //bottom-right: adjust bet size card
     private static readonly Rectangle BetDashRect = new(1315, 635, 530, 415);
 
     private static readonly Rectangle BetMinusRect = new(1345, 696, 72, 72);
@@ -457,7 +459,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     private static readonly Rectangle DoubleBetRect = new(1506.5f, 880, 147, 68);
     private static readonly Rectangle MaxBetRect = new(1668, 880, 147, 68);
 
-    // Bottom-Left Right Half: Auto Cashout Module
+    //bottom-left right half: auto cashout module
     private static readonly Rectangle AutoToggleBtnRect = new(710, 806, 235, 68);
     private static readonly Rectangle AutoMinusBtnRect = new(960, 806, 62, 68);
     private static readonly Rectangle AutoTargetPillRect = new(1032, 806, 150, 68);
@@ -468,7 +470,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
     private void UpdateDashboardControls()
     {
-        // 1. Big Action Button: Launch / Cash Out
+        //1. big action button: launch / cash out
         if (UiImageButton.WasClicked(ActionBtnRect))
         {
             if (_state == FlightState.Idle || _state == FlightState.Crashed)
@@ -481,24 +483,24 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // 2. Bet Adjustments (Only allowed when not flying)
+        //2. bet adjustments (only allowed when not flying)
         if (_state == FlightState.Idle || _state == FlightState.Crashed)
         {
-            // Minus Bet
+            //minus bet
             if (UiImageButton.WasClicked(BetMinusRect))
             {
                 _isMaxBet = false;
                 _bet = Math.Max(MinimumBet, _bet <= 10m ? _bet - 1m : _bet - 5m);
             }
 
-            // Plus Bet
+            //plus bet
             if (UiImageButton.WasClicked(BetPlusRect))
             {
                 _isMaxBet = false;
                 _bet = Math.Min(_currency.Balance, _bet < 10m ? _bet + 1m : _bet + 5m);
             }
 
-            // Chip presets: 10, 50, 100, 500
+            //chip presets: 10, 50, 100, 500
             for (int i = 0; i < ChipPresets.Length; i++)
             {
                 if (UiImageButton.WasClicked(GetChipRect(i)))
@@ -508,7 +510,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
                 }
             }
 
-            // 1/2, 2X, MAX chips
+            //1/2, 2x, max chips
             if (UiImageButton.WasClicked(HalfBetRect))
             {
                 _isMaxBet = false;
@@ -536,7 +538,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // 3. Auto-Cashout Controls (Always clickable, even in flight!)
+        //3. auto-cashout controls (always clickable, even in flight!)
         if (UiImageButton.WasClicked(AutoToggleBtnRect))
         {
             _autoCashoutEnabled = !_autoCashoutEnabled;
@@ -565,25 +567,9 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
     public void Draw()
     {
-        if (_texBg.Id != 0)
-        {
-            NPatchInfo bgPatch = new()
-            {
-                Source = new Rectangle(0, 0, _texBg.Width, _texBg.Height),
-                Left = 12,
-                Top = 12,
-                Right = 12,
-                Bottom = 12,
-                Layout = NPatchLayout.NinePatch
-            };
-            Raylib.DrawTextureNPatch(_texBg, bgPatch, new Rectangle(0, 0, GameCanvas.Width, GameCanvas.Height), Vector2.Zero, 0f, Color.White);
-        }
-        else
-        {
-            Raylib.ClearBackground(new Color(236, 238, 242, 255));
-        }
+        Raylib.ClearBackground(new Color(236, 238, 242, 255));
 
-        // Screen Shake calculation
+        //screen shake calculation
         Vector2 shakeOffset = Vector2.Zero;
         if (_screenShake > 0f)
         {
@@ -593,19 +579,19 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             );
         }
 
-        // 1. Casino Header
+        //1. casino header
         if (BingoPlusHeader.Draw("AVIATOR CRASH", _currency, allowEscape: !_showOutOfCoinsModal))
         {
             IsFinished = true;
         }
 
-        // 2. Top-Left Flight Radar Viewport
+        //2. top-left flight radar viewport
         DrawFlightRadar(shakeOffset);
 
-        // 3. Bottom-Left (History & Stats + Auto Cashout) & Right Column (Action Button + Adjust Bet Size)
+        //3. bottom-left (history & stats + auto cashout) & right column (action button + adjust bet size)
         DrawDashboard();
 
-        // 5. Out of Coins Modal Popup
+        //5. out of coins modal popup
         if (_showOutOfCoinsModal)
         {
             OutOfCoinsModal.Draw(_bet, _currency.Balance, "place this bet");
@@ -616,7 +602,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         UiFont.DrawText("HISTORY & STATISTICS", 103, 772, 16.5f, labelColor, isBold: true);
 
-        // 2 rows of 4 history multiplier pills
+        //2 rows of 4 history multiplier pills
         const float pillW = 126f;
         const float pillH = 44f;
         const float gapX = 14f;
@@ -657,7 +643,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             UiFont.DrawCenteredInRect($"{mult:0.00}x", pillRect, 18, textCol, isBold: true);
         }
 
-        // Session Statistics Strip (3 cards)
+        //session statistics strip (3 cards)
         const float statW = 176f;
         const float statH = 92f;
         const float statGap = 14f;
@@ -683,11 +669,11 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     {
         Rectangle radarRect = new(ArenaX + shake.X, ArenaY + shake.Y, ArenaWidth, ArenaHeight);
 
-        // Clean white flight radar card matching MainMenu theme
+        //clean white flight radar card matching mainmenu theme
         Raylib.DrawRectangleRec(radarRect, Color.White);
         Raylib.DrawRectangleLinesEx(radarRect, 2f, new Color(210, 214, 220, 255));
 
-        // Subtle light-gray coordinate grid lines
+        //subtle light-gray coordinate grid lines
         Color gridColor = new(228, 232, 238, 255);
         for (float x = ArenaX + 150; x < ArenaX + ArenaWidth; x += 180)
         {
@@ -698,7 +684,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             Raylib.DrawLine((int)(ArenaX + shake.X), (int)(y + shake.Y), (int)(ArenaX + ArenaWidth + shake.X), (int)(y + shake.Y), gridColor);
         }
 
-        // Round Outcome Summary Badge (Top-left of radar)
+        //round outcome summary badge (top-left of radar)
         if (!string.IsNullOrEmpty(_lastRoundOutcomeText))
         {
             Rectangle outcomeRect = new(ArenaX + 24 + shake.X, ArenaY + 21 + shake.Y, 420, 39);
@@ -707,7 +693,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             UiFont.DrawCenteredInRect(_lastRoundOutcomeText, outcomeRect, 16.5f, _lastRoundOutcomeColor, isBold: true);
         }
 
-        // Draw curved burnt-orange flight trajectory
+        //draw curved burnt-orange flight trajectory
         if (_trailPoints.Count > 1)
         {
             for (int i = 0; i < _trailPoints.Count - 1; i++)
@@ -729,19 +715,24 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Draw active smoke & explosion particles
+        //draw active smoke & explosion particles
         foreach (var p in _particles)
         {
             p.Draw(_texSmoke);
         }
 
-        // Draw Aviator Monoplane (if not exploded)
+        //draw rocket (if not crashed) or 8-frame explosion
         if (_state != FlightState.Crashed)
         {
             DrawPlane(shake);
         }
+        else if (_explosionTimer >= 0f && _explosionTimer < 0.56f && _texExplosion.Id != 0)
+        {
+            int frame = Math.Clamp((int)(_explosionTimer / 0.07f), 0, 7);
+            CasinoArt.DrawSpriteFrame(_texExplosion, 8, frame, _planePos + shake, 220f, 214f);
+        }
 
-        // Draw Big Multiplier Display in Center
+        //draw big multiplier display in center
         DrawMultiplierOverlay();
     }
 
@@ -758,22 +749,6 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         Vector2 origin = new(planeW * 0.5f, planeH * 0.5f);
 
         Raylib.DrawTexturePro(_texPlane, src, dest, origin, _planeRotation, Color.White);
-
-        // Draw spinning propeller on the nose
-        if (_texPropeller.Id != 0)
-        {
-            float propW = 21f;
-            float propH = 69f;
-            float rad = _planeRotation * MathF.PI / 180f;
-            Vector2 noseOffset = new(MathF.Cos(rad) * 66f, MathF.Sin(rad) * 66f);
-            Vector2 propPos = drawPos + noseOffset;
-
-            Rectangle propSrc = new(0, 0, _texPropeller.Width, _texPropeller.Height);
-            Rectangle propDest = new(propPos.X, propPos.Y, propW, propH);
-            Vector2 propOrigin = new(propW * 0.5f, propH * 0.5f);
-
-            Raylib.DrawTexturePro(_texPropeller, propSrc, propDest, propOrigin, _planeRotation + _propellerAngle, Color.White);
-        }
     }
 
     private void DrawMultiplierOverlay()
@@ -875,17 +850,17 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
         Color orangeAccent = new(220, 102, 38, 255);
         Color pillBg = new(245, 247, 250, 255);
 
-        // 1. Top-Right: Big Bet / Cash Out Button
+        //1. top-right: big bet / cash out button
         DrawActionButton();
 
-        // 2. Bottom-Left Card: History & Statistics (Left Half) + Auto Cash Out (Right Half)
+        //2. bottom-left card: history & statistics (left half) + auto cash out (right half)
         Raylib.DrawRectangleRec(StatsAutoRect, Color.White);
         Raylib.DrawRectangleLinesEx(StatsAutoRect, 2f, new Color(210, 214, 220, 255));
         Raylib.DrawLine(680, (int)StatsAutoRect.Y + 20, 680, (int)(StatsAutoRect.Y + StatsAutoRect.Height) - 20, new Color(224, 228, 234, 255));
 
         DrawHistoryAndStats(labelColor, orangeAccent, pillBg);
 
-        // Bottom-Left Right Half: Auto-Cashout Module
+        //bottom-left right half: auto-cashout module
         UiFont.DrawText("AUTO CASHOUT", 710, 772, 16.5f, labelColor, isBold: true);
 
         Rectangle drawToggle = DrawOrangeButton(AutoToggleBtnRect, "", 0, active: _autoCashoutEnabled);
@@ -913,7 +888,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
 
         UiFont.DrawText("Auto-cashes out once multiplier hits target.", 710, 976, 15, new Color(130, 138, 150, 255), isBold: false);
 
-        // 3. Bottom-Right Card: Adjust Bet Size
+        //3. bottom-right card: adjust bet size
         Raylib.DrawRectangleRec(BetDashRect, Color.White);
         Raylib.DrawRectangleLinesEx(BetDashRect, 2f, new Color(210, 214, 220, 255));
 
@@ -940,7 +915,7 @@ public sealed class CrashMinigame : IMinigame, IDepositRequester
     }
 }
 
-// Particle system for exhaust smoke, spark fountains, and crash explosions
+//particle system for exhaust smoke, spark fountains, and crash explosions
 public sealed class CrashParticle
 {
     public Vector2 Position;
@@ -965,7 +940,7 @@ public sealed class CrashParticle
     public void Update(float deltaTime)
     {
         Position += Velocity * deltaTime;
-        Velocity *= 0.96f; // drag
+        Velocity *= 0.96f; //drag
         Lifetime -= deltaTime;
     }
 

@@ -6,7 +6,7 @@ using Raylib_cs;
 
 namespace BINGO_MINUS;
 
-// ==================== SCREEN CONSTANTS & INPUT ====================
+//screen constants & input
 
 internal static class GameCanvas
 {
@@ -91,7 +91,7 @@ internal static class GameCanvas
     }
 }
 
-// ==================== BUTTONS & 9-PATCH ====================
+//buttons & 9-patch
 
 internal static class UiButton
 {
@@ -158,7 +158,7 @@ internal static class UiButton
     }
 }
 
-// ==================== TEXTURE CACHE, HOVER & CARDS ====================
+//texture cache, hover & cards
 
 internal static class UiImageButton
 {
@@ -282,13 +282,25 @@ internal static class UiImageButton
     }
 }
 
-// ==================== OPTIONAL CASINO ARTWORK ====================
+//optional casino artwork
 
 internal static class CasinoArt
 {
     public static Texture2D Load(string relativePath) => UiImageButton.LoadTexture(relativePath);
 
     public static bool Has(Texture2D texture) => texture.Id != 0;
+
+    public static void DrawBgNinePatch(Texture2D texture, Rectangle? dest = null)
+    {
+        if (dest is Rectangle target)
+        {
+            Raylib.DrawRectangleRec(target, new Color(236, 238, 242, 255));
+        }
+        else
+        {
+            Raylib.ClearBackground(new Color(236, 238, 242, 255));
+        }
+    }
 
     public static void Draw(Texture2D texture, Rectangle dest, Color? tint = null)
     {
@@ -310,6 +322,16 @@ internal static class CasinoArt
             new Vector2(size / 2f, size / 2f),
             rotationDegrees,
             tint ?? Color.White);
+    }
+
+    public static void DrawSpriteFrame(Texture2D sheet, int frameCount, int frameIndex, Vector2 center, float width, float height, Color? tint = null)
+    {
+        if (sheet.Id == 0 || frameCount <= 0) return;
+        int idx = Math.Clamp(frameIndex, 0, frameCount - 1);
+        float fw = (float)sheet.Width / frameCount;
+        Rectangle src = new(idx * fw, 0, fw, sheet.Height);
+        Rectangle dst = new(center.X, center.Y, width, height);
+        Raylib.DrawTexturePro(sheet, src, dst, new Vector2(width * 0.5f, height * 0.5f), 0f, tint ?? Color.White);
     }
 
     public static void DrawButton(Texture2D plate, Rectangle bounds, string label, bool enabled, Color fallbackFill, float fontSize = 20f)
@@ -337,7 +359,7 @@ internal static class CasinoArt
     }
 }
 
-// ==================== SHARED MINIGAME HEADER ====================
+//shared minigame header
 
 internal static class BingoPlusHeader
 {

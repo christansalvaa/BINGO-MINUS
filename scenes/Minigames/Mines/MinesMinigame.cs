@@ -8,6 +8,7 @@ public sealed class MinesMinigame : IMinigame
 
     public string Name => "Mines";
     public bool IsFinished { get; private set; }
+    public bool WantsDeposit { get; private set; }
 
     public MinesMinigame(CurrencyManager currency)
     {
@@ -17,6 +18,7 @@ public sealed class MinesMinigame : IMinigame
     public void Start()
     {
         IsFinished = false;
+        WantsDeposit = false;
         AudioManager.Init();
         AssetManager.Init();
         AudioManager.PlayMenuMusicOnce();
@@ -25,6 +27,30 @@ public sealed class MinesMinigame : IMinigame
 
     public void Update(float deltaTime)
     {
+        if (GameManager.ShowOutOfCoinsModal)
+        {
+            switch (OutOfCoinsModal.Update())
+            {
+                case OutOfCoinsResult.Dismissed:
+                    GameManager.ShowOutOfCoinsModal = false;
+                    CasinoSfx.PlayGlobal(Sfx.Click);
+                    break;
+                case OutOfCoinsResult.Deposit:
+                    GameManager.ShowOutOfCoinsModal = false;
+                    WantsDeposit = true;
+                    IsFinished = true;
+                    CasinoSfx.PlayGlobal(Sfx.Click);
+                    break;
+                case OutOfCoinsResult.Lobby:
+                    GameManager.ShowOutOfCoinsModal = false;
+                    WantsDeposit = false;
+                    IsFinished = true;
+                    CasinoSfx.PlayGlobal(Sfx.Click);
+                    break;
+            }
+            return;
+        }
+
         GameManager.Update(deltaTime);
     }
 
@@ -32,9 +58,15 @@ public sealed class MinesMinigame : IMinigame
     {
         Renderer.Draw();
 
-        if (BingoPlusHeader.Draw("MINES", _currency))
+        if (BingoPlusHeader.Draw("MINES", _currency) && !GameManager.ShowOutOfCoinsModal)
         {
+            CasinoSfx.PlayGlobal(Sfx.Click);
             IsFinished = true;
+        }
+
+        if (GameManager.ShowOutOfCoinsModal)
+        {
+            OutOfCoinsModal.Draw(GameManager.OutOfCoinsNeeded, _currency.Balance, "place a bet");
         }
     }
 

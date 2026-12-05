@@ -11,45 +11,51 @@ public class CrossyroadUI
     private const string AssetDir = "scenes/Minigames/Crossy Road/Assets/";
     private const string SharedChipDir = "scenes/Minigames/Blackjack/Assets/Chips/";
 
-    private static readonly Color BgDark = new(20, 24, 30, 255);
-    private static readonly Color PanelBg = new(28, 34, 44, 235);
-    private static readonly Color PanelBorder = new(50, 60, 78, 255);
+    //light theme palette
+    private static readonly Color BgFallback = new(245, 246, 248, 255);
+    private static readonly Color CardBg = Color.White;
+    private static readonly Color BorderColor = new(210, 214, 220, 255);
+    private static readonly Color SubtleBorder = new(230, 233, 238, 255);
+    private static readonly Color BurntOrange = new(220, 102, 38, 255);
+    private static readonly Color TextDark = new(30, 35, 45, 255);
+    private static readonly Color TextMuted = new(115, 122, 135, 255);
+    private static readonly Color WinGreen = new(22, 163, 74, 255);
+    private static readonly Color LossRed = new(220, 38, 38, 255);
+    private static readonly Color Dimmed = new(255, 255, 255, 95);
 
-    private static readonly Color Green = new(35, 130, 70, 255);
-    private static readonly Color Red = new(160, 45, 45, 255);
-    private static readonly Color Amber = new(210, 130, 20, 255);
-    private static readonly Color Gold = new(255, 205, 50, 255);
-    private static readonly Color Dimmed = new(100, 100, 100, 140);
-
-    private Texture2D _background;
-    private Texture2D _chicken;
+    private Texture2D _playerSheet;
+    private Texture2D _explosionSheet;
     private Texture2D _car;
-    private readonly Dictionary<int, Texture2D> _chips = [];
+    private readonly Dictionary<int, Texture2D> _chips = new();
 
-    public readonly int[] ChipValues = [1, 5, 25, 50, 100, 500, 1000];
+    public readonly int[] ChipValues = { 1, 5, 25, 50, 100, 500, 1000 };
 
-    public static int CenterX => GameCanvas.Width / 2;
+    //2-column layout constants (1920x1080)
+    public static readonly Rectangle RoadCardRect = new(40, 105, 1320, 940);
+    public static readonly Rectangle SidePanelRect = new(1385, 105, 495, 940);
 
-    // Top buttons
-    public static Rectangle BtnBack => new(30, 17, 195, 60);
+    //right column action buttons
+    public static readonly Rectangle BtnStart = new(1415, 135, 435, 95);
+    public static readonly Rectangle BtnClear = new(1415, 242, 435, 48);
 
-    // Betting phase buttons
-    public static Rectangle BtnEasy => new(CenterX - 248, 663, 150, 48);
-    public static Rectangle BtnMedium => new(CenterX - 75, 663, 150, 48);
-    public static Rectangle BtnHard => new(CenterX + 98, 663, 150, 48);
+    public static readonly Rectangle BtnStep = new(1415, 135, 435, 85);
+    public static readonly Rectangle BtnCashOut = new(1415, 232, 435, 70);
 
-    public static Rectangle BtnStart => new(CenterX - 158, 765, 150, 63);
-    public static Rectangle BtnClear => new(CenterX + 8, 765, 150, 63);
+    public static readonly Rectangle BtnPlayAgain = new(1415, 135, 435, 105);
 
-    // In-game playing buttons
-    public static Rectangle BtnStep => new(CenterX - 270, 818, 255, 78);
-    public static Rectangle BtnCashOut => new(CenterX + 15, 818, 255, 78);
+    //difficulty buttons
+    public static readonly Rectangle BtnEasy = new(1415, 365, 138, 52);
+    public static readonly Rectangle BtnMedium = new(1563, 365, 139, 52);
+    public static readonly Rectangle BtnHard = new(1712, 365, 138, 52);
 
-    // Game over buttons
-    public static Rectangle BtnPlayAgain => new(CenterX - 150, 825, 300, 72);
-
-    public static Rectangle GetChipBounds(int i, int total) =>
-        new(CenterX - total * 42 + i * 84, 852, 72, 72);
+    public static Rectangle GetChipBounds(int i, int total)
+    {
+        int col = i % 4;
+        int row = i / 4;
+        float startX = 1425f + (row == 1 ? 54f : 0f);
+        float startY = 545f;
+        return new Rectangle(startX + col * 108f, startY + row * 94f, 82f, 82f);
+    }
 
     private static Texture2D Load(string file, bool smooth = false)
     {
@@ -78,369 +84,312 @@ public class CrossyroadUI
 
     public void LoadAssets()
     {
-        _background = Load("background.png", smooth: true);
-        _chicken = Load("chicken.png", smooth: true);
+        _playerSheet = Load("player_sheet.png", smooth: true);
+        _explosionSheet = UiImageButton.LoadTexture("scenes/UI/assets/explosion_sheet.png");
         _car = Load("car.png", smooth: true);
 
         foreach (int v in ChipValues)
-        {
             _chips[v] = Load($"Chips/Chip_{v}.png");
-        }
     }
 
     public void UnloadAssets()
     {
-        if (_background.Id != 0) Raylib.UnloadTexture(_background);
-        if (_chicken.Id != 0) Raylib.UnloadTexture(_chicken);
+        if (_playerSheet.Id != 0) Raylib.UnloadTexture(_playerSheet);
         if (_car.Id != 0) Raylib.UnloadTexture(_car);
 
         foreach (var t in _chips.Values)
-        {
             if (t.Id != 0) Raylib.UnloadTexture(t);
-        }
 
         _chips.Clear();
-        _background = default;
-        _chicken = default;
-        _car = default;
+        _playerSheet = _car = default;
     }
 
     public void DrawBackground()
     {
-        int w = GameCanvas.Width, h = GameCanvas.Height;
-        if (_background.Id != 0)
-        {
-            float s = MathF.Max((float)w / _background.Width, (float)h / _background.Height);
-            float dw = _background.Width * s, dh = _background.Height * s;
-            Raylib.DrawTexturePro(_background,
-                new Rectangle(0, 0, _background.Width, _background.Height),
-                new Rectangle((w - dw) / 2f, (h - dh) / 2f, dw, dh),
-                Vector2.Zero, 0f, Color.White);
-        }
-        else
-        {
-            Raylib.ClearBackground(BgDark);
-        }
+        CasinoArt.DrawBgNinePatch(default);
+
+        Raylib.DrawRectangleRec(RoadCardRect, CardBg);
+        Raylib.DrawRectangleLinesEx(RoadCardRect, 2f, BorderColor);
+
+        Raylib.DrawRectangleRec(SidePanelRect, CardBg);
+        Raylib.DrawRectangleLinesEx(SidePanelRect, 2f, BorderColor);
     }
 
-    public static void DrawTopBar(decimal balance)
+    public void DrawRoadGrid(int totalLanes, int currentLane, int crashedLane, CrossyDifficulty difficulty, float explosionTimer = -1f)
     {
-        UiButton.Draw(BtnBack, "BACK", new Color(150, 50, 50, 255));
-        DrawCentered("CROSSY ROAD", CenterX, 33, 42, Color.RayWhite);
+        int roadX = (int)RoadCardRect.X + 30;
+        int roadWidth = (int)RoadCardRect.Width - 60;
+        int gridTopY = (int)RoadCardRect.Y + 26;
+        int totalRows = totalLanes + 2; //finish (0) + 8 lanes + start (9)
+        int laneHeight = ((int)RoadCardRect.Height - 52) / totalRows;
 
-        string balText = $"COINS  {balance:0.00}";
-        DrawText(balText, GameCanvas.Width - 30 - Raylib.MeasureText(balText, 33), 39, 33, Gold);
-    }
-
-    public void DrawRoadGrid(int totalLanes, int currentLane, int crashedLane, CrossyDifficulty difficulty)
-    {
-        int roadX = 270;
-        int roadWidth = 900;
-        int laneHeight = 51;
-        int gridTopY = 105;
-        int totalRows = totalLanes + 2; // Goal (Row 0) + Road Lanes (1..TotalLanes) + Start (Row TotalLanes + 1)
-
-        // Road Outer Shoulders / Curbs
-        Raylib.DrawRectangle(roadX - 18, gridTopY - 6, roadWidth + 36, totalRows * laneHeight + 12, new Color(15, 18, 22, 255));
-        Raylib.DrawRectangleLines(roadX - 18, gridTopY - 6, roadWidth + 36, totalRows * laneHeight + 12, new Color(40, 48, 60, 255));
-
-        // 1. Goal Sidewalk (Row 0)
-        int goalY = gridTopY;
-        Raylib.DrawRectangle(roadX, goalY, roadWidth, laneHeight, new Color(30, 95, 55, 255));
-        Raylib.DrawRectangleLines(roadX, goalY, roadWidth, laneHeight, new Color(45, 140, 80, 255));
-        DrawText("★ FINISH LINE - SAFETY GOAL ★", roadX + 30, goalY + 12, 27, Color.RayWhite);
+        //1. finish line (row 0)
+        Rectangle goalRect = new(roadX, gridTopY, roadWidth, laneHeight - 4);
+        Raylib.DrawRectangleRec(goalRect, new Color(236, 253, 245, 255));
+        Raylib.DrawRectangleLinesEx(goalRect, 2f, WinGreen);
+        UiFont.DrawText("FINISH LINE  |  SAFETY GOAL", roadX + 24, gridTopY + 26, 24, WinGreen, isBold: true);
         string maxMultStr = $"{Crossyroad.GetMultiplier(difficulty, totalLanes):0.00}x JACKPOT";
-        DrawText(maxMultStr, roadX + roadWidth - 30 - Raylib.MeasureText(maxMultStr, 27), goalY + 12, 27, Gold);
+        float maxW = UiFont.MeasureText(maxMultStr, 24, isBold: true).X;
+        UiFont.DrawText(maxMultStr, roadX + roadWidth - 24 - maxW, gridTopY + 26, 24, WinGreen, isBold: true);
 
-        // 2. Dangerous Road Lanes (Lanes TotalLanes down to 1)
+        //2. road lanes (totallanes down to 1)
         for (int lane = totalLanes; lane >= 1; lane--)
         {
             int rowIndex = totalLanes - lane + 1;
             int laneY = gridTopY + rowIndex * laneHeight;
+            Rectangle laneRect = new(roadX, laneY, roadWidth, laneHeight - 4);
 
-            // Alternating dark asphalt
-            Color asphaltColor = (lane % 2 == 0)
-                ? new Color(35, 39, 48, 255)
-                : new Color(42, 46, 56, 255);
+            bool isCleared = lane < currentLane || (lane == currentLane && crashedLane != lane && currentLane > 0);
+            bool isCrashed = lane == crashedLane;
 
-            Raylib.DrawRectangle(roadX, laneY, roadWidth, laneHeight, asphaltColor);
+            Color laneBg = isCrashed
+                ? new Color(254, 242, 242, 255)
+                : isCleared
+                    ? new Color(240, 253, 244, 255)
+                    : (lane % 2 == 0 ? new Color(246, 247, 250, 255) : new Color(239, 241, 245, 255));
 
-            // Dashed center road stripes
-            for (int dashX = roadX + 165; dashX < roadX + roadWidth - 165; dashX += 60)
+            Color laneBorder = isCrashed ? LossRed : isCleared ? new Color(134, 239, 172, 255) : SubtleBorder;
+
+            Raylib.DrawRectangleRec(laneRect, laneBg);
+            Raylib.DrawRectangleLinesEx(laneRect, 1.5f, laneBorder);
+
+            //dashed road divider
+            for (int dashX = roadX + 200; dashX < roadX + roadWidth - 220; dashX += 64)
             {
-                Raylib.DrawRectangle(dashX, laneY + laneHeight / 2 - 2, 30, 3, new Color(220, 220, 220, 90));
+                Raylib.DrawRectangle(dashX, laneY + (laneHeight - 4) / 2 - 2, 30, 3, new Color(205, 210, 220, 255));
             }
 
-            // Lane border line
-            Raylib.DrawLine(roadX, laneY + laneHeight - 1, roadX + roadWidth, laneY + laneHeight - 1, new Color(25, 28, 35, 255));
+            UiFont.DrawText($"LANE {lane}", roadX + 24, laneY + 26, 22, TextMuted, isBold: true);
 
-            // Lane Number on Left
-            string laneName = $"LANE {lane}";
-            DrawText(laneName, roadX + 24, laneY + 14, 24, new Color(170, 180, 195, 255));
-
-            // Multiplier Badge on Right
+            //multiplier badge on right
             decimal laneMult = Crossyroad.GetMultiplier(difficulty, lane);
-            Rectangle badgeRect = new(roadX + roadWidth - 165, laneY + 8, 144, 36);
-
-            if (lane == crashedLane)
+            Rectangle badgeRect = new(roadX + roadWidth - 185, laneY + 18, 160, laneHeight - 40);
+            if (isCrashed)
             {
-                Raylib.DrawRectangleRec(badgeRect, Red);
-                Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, Color.White);
-                string bustText = "BUST 💥";
-                DrawCentered(bustText, (int)(badgeRect.X + badgeRect.Width / 2), (int)badgeRect.Y + 6, 21, Color.White);
+                Raylib.DrawRectangleRec(badgeRect, LossRed);
+                UiFont.DrawCenteredInRect("CRASHED", badgeRect, 20, Color.White, isBold: true);
+            }
+            else if (lane == currentLane && currentLane > 0)
+            {
+                Raylib.DrawRectangleRec(badgeRect, BurntOrange);
+                UiFont.DrawCenteredInRect($"{laneMult:0.00}x", badgeRect, 22, Color.White, isBold: true);
             }
             else if (lane < currentLane)
             {
-                Raylib.DrawRectangleRec(badgeRect, new Color(25, 80, 45, 200));
-                Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, new Color(50, 160, 90, 255));
-                string clearedText = $"{laneMult:0.00}x ✓";
-                DrawCentered(clearedText, (int)(badgeRect.X + badgeRect.Width / 2), (int)badgeRect.Y + 6, 21, Color.RayWhite);
+                Raylib.DrawRectangleRec(badgeRect, WinGreen);
+                UiFont.DrawCenteredInRect($"{laneMult:0.00}x OK", badgeRect, 20, Color.White, isBold: true);
+            }
+            else
+            {
+                Raylib.DrawRectangleRec(badgeRect, CardBg);
+                Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, BorderColor);
+                UiFont.DrawCenteredInRect($"{laneMult:0.00}x", badgeRect, 21, TextDark, isBold: true);
+            }
+
+            //player or car marker in center of lane
+            int markerCx = roadX + roadWidth / 2;
+            int markerCy = laneY + (laneHeight - 4) / 2;
+            if (lane == crashedLane)
+            {
+                DrawCarMarker(markerCx, markerCy, explosionTimer);
             }
             else if (lane == currentLane)
             {
-                Raylib.DrawRectangleRec(badgeRect, new Color(130, 100, 15, 220));
-                Raylib.DrawRectangleLinesEx(badgeRect, 3, Gold);
-                string currText = $"{laneMult:0.00}x";
-                DrawCentered(currText, (int)(badgeRect.X + badgeRect.Width / 2), (int)badgeRect.Y + 6, 21, Gold);
-            }
-            else
-            {
-                Raylib.DrawRectangleRec(badgeRect, new Color(22, 26, 34, 160));
-                Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, new Color(60, 70, 85, 180));
-                string upcomingText = $"{laneMult:0.00}x";
-                DrawCentered(upcomingText, (int)(badgeRect.X + badgeRect.Width / 2), (int)badgeRect.Y + 6, 21, new Color(160, 170, 180, 200));
-            }
-
-            // Hazard crash effect on crashed lane
-            if (lane == crashedLane)
-            {
-                DrawCrashHazard(CenterX, laneY + laneHeight / 2);
+                DrawPlayerMarker(markerCx, markerCy);
             }
         }
 
-        // 3. Start Sidewalk (Row TotalLanes + 1)
+        //3. start curb (row totallanes + 1)
         int startY = gridTopY + (totalLanes + 1) * laneHeight;
-        Raylib.DrawRectangle(roadX, startY, roadWidth, laneHeight, new Color(55, 62, 72, 255));
-        Raylib.DrawRectangleLines(roadX, startY, roadWidth, laneHeight, new Color(75, 85, 100, 255));
-        DrawText("STARTING PAVEMENT (SAFE)", roadX + 30, startY + 12, 27, new Color(200, 210, 225, 255));
-        DrawText("1.00x", roadX + roadWidth - 98, startY + 12, 27, Color.Gray);
+        Rectangle startRect = new(roadX, startY, roadWidth, laneHeight - 4);
+        Raylib.DrawRectangleRec(startRect, new Color(255, 247, 237, 255));
+        Raylib.DrawRectangleLinesEx(startRect, 2f, BurntOrange);
+        UiFont.DrawText("START CURB", roadX + 24, startY + 26, 22, BurntOrange, isBold: true);
 
-        // 4. Draw Player Character Token
-        int playerY;
-        if (currentLane == 0)
+        if (currentLane == 0 && crashedLane == -1)
         {
-            playerY = startY + laneHeight / 2;
-        }
-        else if (currentLane >= 1 && currentLane <= totalLanes)
-        {
-            int row = totalLanes - currentLane + 1;
-            playerY = gridTopY + row * laneHeight + laneHeight / 2;
-        }
-        else
-        {
-            playerY = goalY + laneHeight / 2;
-        }
-
-        // Only draw player marker if not crashed at this exact frame
-        if (crashedLane != currentLane || currentLane == 0)
-        {
-            DrawPlayerToken(CenterX, playerY);
+            DrawPlayerMarker(roadX + roadWidth / 2, startY + (laneHeight - 4) / 2);
         }
     }
 
-    public void DrawBettingPhase(decimal bet, decimal balance, CrossyDifficulty difficulty)
+    private void DrawPlayerMarker(int cx, int cy)
     {
-        Rectangle panel = new(255, 648, 930, 294);
-        Raylib.DrawRectangleRec(panel, PanelBg);
-        Raylib.DrawRectangleLinesEx(panel, 3, PanelBorder);
-
-        // Difficulty selection buttons
-        DrawText("DIFFICULTY:", (int)panel.X + 30, 672, 24, Color.RayWhite);
-
-        UiButton.Draw(BtnEasy, "EASY (4%)", difficulty == CrossyDifficulty.Easy ? Green : new Color(30, 50, 40, 255));
-        UiButton.Draw(BtnMedium, "MED (12%)", difficulty == CrossyDifficulty.Medium ? Amber : new Color(60, 45, 25, 255));
-        UiButton.Draw(BtnHard, "HARD (20%)", difficulty == CrossyDifficulty.Hard ? Red : new Color(60, 30, 30, 255));
-
-        // Bet display
-        string betText = $"CURRENT BET:  {bet:0.00} COINS";
-        DrawCentered(betText, CenterX, 726, 30, Gold);
-
-        // Bet action buttons
-        if (bet > 0)
+        if (_playerSheet.Id != 0)
         {
-            UiButton.Draw(BtnStart, "CROSS!", Green);
-            UiButton.Draw(BtnClear, "CLEAR", Red);
-        }
-        else
-        {
-            UiButton.Draw(BtnStart, "CROSS!", Dimmed);
-            UiButton.Draw(BtnClear, "CLEAR", Dimmed);
-        }
-
-        // Chips
-        for (int i = 0; i < ChipValues.Length; i++)
-        {
-            int val = ChipValues[i];
-            var b = GetChipBounds(i, ChipValues.Length);
-            bool affordable = bet + val <= balance;
-
-            if (_chips.TryGetValue(val, out var tex) && tex.Id != 0)
-            {
-                Raylib.DrawTextureEx(tex, new Vector2(b.X, b.Y), 0f, 1.5f, affordable ? Color.White : Dimmed);
-            }
-            else
-            {
-                DrawProceduralChip(b, val, affordable);
-            }
-        }
-    }
-
-    public static void DrawPlayingPhase(decimal bet, decimal currentMultiplier, decimal nextMultiplier, int currentLane, int totalLanes)
-    {
-        Rectangle panel = new(255, 653, 930, 285);
-        Raylib.DrawRectangleRec(panel, PanelBg);
-        Raylib.DrawRectangleLinesEx(panel, 3, PanelBorder);
-
-        decimal currentPayout = Math.Round(bet * currentMultiplier, 2);
-        decimal nextPayout = Math.Round(bet * nextMultiplier, 2);
-
-        // Multiplier & Payout Info
-        string multStr = $"CURRENT MULTIPLIER: {currentMultiplier:0.00}x";
-        DrawCentered(multStr, CenterX, 678, 36, Gold);
-
-        string cashoutStr = $"CASHOUT VALUE: {currentPayout:0.00} COINS";
-        DrawCentered(cashoutStr, CenterX, 723, 27, new Color(80, 220, 120, 255));
-
-        if (currentLane < totalLanes)
-        {
-            string nextStr = $"Next Step: {nextMultiplier:0.00}x (Value: {nextPayout:0.00} coins)";
-            DrawCentered(nextStr, CenterX, 762, 24, new Color(180, 190, 205, 255));
-        }
-
-        // Action Buttons
-        UiButton.Draw(BtnStep, "STEP FORWARD", Green);
-
-        if (currentLane > 0)
-        {
-            UiButton.Draw(BtnCashOut, $"CASH OUT ({currentPayout:0.00})", Amber);
-        }
-        else
-        {
-            UiButton.Draw(BtnCashOut, "CASH OUT", Dimmed);
-        }
-    }
-
-    public static void DrawGameOverPhase(string message, bool isWin, decimal bet, decimal finalMultiplier)
-    {
-        Rectangle panel = new(255, 653, 930, 285);
-        Raylib.DrawRectangleRec(panel, PanelBg);
-        Raylib.DrawRectangleLinesEx(panel, 3, isWin ? Gold : Red);
-
-        if (isWin)
-        {
-            DrawCentered("SAFE ON THE OTHER SIDE!", CenterX, 675, 36, Gold);
-            DrawCentered(message, CenterX, 723, 27, new Color(80, 220, 120, 255));
-        }
-        else
-        {
-            DrawCentered("SPLAT! HIT BY TRAFFIC!", CenterX, 675, 36, Red);
-            DrawCentered(message, CenterX, 723, 27, new Color(220, 180, 180, 255));
-        }
-
-        string stats = $"Bet: {bet:0.00}  |  Final Multiplier: {finalMultiplier:0.00}x";
-        DrawCentered(stats, CenterX, 765, 24, Color.RayWhite);
-
-        UiButton.Draw(BtnPlayAgain, "PLAY AGAIN", Green);
-    }
-
-    private void DrawPlayerToken(int x, int y)
-    {
-        if (_chicken.Id != 0)
-        {
-            Raylib.DrawTextureEx(_chicken, new Vector2(x - _chicken.Width * 0.75f, y - _chicken.Height * 0.75f), 0f, 1.5f, Color.White);
+            int frame = ((int)(Raylib.GetTime() * 4.0)) % 2;
+            CasinoArt.DrawSpriteFrame(_playerSheet, 2, frame, new Vector2(cx, cy), 140f, 140f);
             return;
         }
 
-        // Procedural Chicken / Character Token
-        // Shadow
-        Raylib.DrawEllipse(x, y + 15, 21, 9, new Color(0, 0, 0, 120));
-
-        // Chicken Body (Yellow oval)
-        Raylib.DrawCircle(x, y, 18, new Color(255, 220, 50, 255));
-        Raylib.DrawCircleLines(x, y, 18, new Color(180, 140, 20, 255));
-
-        // Chicken Comb (Red crown)
-        Raylib.DrawCircle(x - 4, y - 18, 4.5f, Red);
-        Raylib.DrawCircle(x + 3, y - 18, 4.5f, Red);
-
-        // Beak (Orange)
-        Raylib.DrawTriangle(
-            new Vector2(x + 24, y),
-            new Vector2(x + 12, y - 6),
-            new Vector2(x + 12, y + 6),
-            Amber
-        );
-
-        // Eye (White with black pupil)
-        Raylib.DrawCircle(x + 7, y - 4, 4.5f, Color.White);
-        Raylib.DrawCircle(x + 9, y - 4, 1.5f, Color.Black);
+        Raylib.DrawCircle(cx, cy, 24, BurntOrange);
+        Raylib.DrawCircleLines(cx, cy, 24, Color.White);
+        UiFont.DrawCenteredInRect("YOU", new Rectangle(cx - 24, cy - 24, 48, 48), 18, Color.White, isBold: true);
     }
 
-    private static void DrawCrashHazard(int x, int y)
+    private void DrawCarMarker(int cx, int cy, float explosionTimer)
     {
-        // Red collision burst
-        Raylib.DrawCircle(x, y, 24, new Color(220, 40, 40, 200));
-        Raylib.DrawCircleLines(x, y, 27, Color.Yellow);
-
-        // Car chassis shape
-        Raylib.DrawRectangle(x - 33, y - 12, 66, 24, new Color(180, 30, 30, 255));
-        Raylib.DrawRectangle(x - 21, y - 18, 42, 9, new Color(220, 220, 255, 200)); // Windshield
-        Raylib.DrawCircle(x - 21, y + 12, 6, Color.Black); // Wheel 1
-        Raylib.DrawCircle(x + 21, y + 12, 6, Color.Black); // Wheel 2
-
-        // Crash text
-        DrawCentered("CRASH!", x, y - 39, 21, Color.Yellow);
-    }
-
-    private static void DrawProceduralChip(Rectangle b, int val, bool affordable)
-    {
-        int cx = (int)(b.X + b.Width / 2);
-        int cy = (int)(b.Y + b.Height / 2);
-        int radius = (int)(b.Width / 2);
-
-        Color mainColor = val switch
+        if (_explosionSheet.Id != 0 && explosionTimer >= 0f && explosionTimer < 0.56f)
         {
-            1 => new Color(200, 200, 200, 255),
-            5 => Red,
-            25 => Green,
-            50 => new Color(40, 100, 180, 255),
-            100 => Color.Black,
-            500 => new Color(128, 0, 128, 255),
-            1000 => Gold,
-            _ => Amber
-        };
-
-        if (!affordable)
-        {
-            mainColor = new Color(mainColor.R, mainColor.G, mainColor.B, (byte)90);
+            int frame = Math.Clamp((int)(explosionTimer / 0.07f), 0, 7);
+            CasinoArt.DrawSpriteFrame(_explosionSheet, 8, frame, new Vector2(cx, cy), 96f, 94f);
+            return;
         }
 
-        Raylib.DrawCircle(cx, cy, radius, mainColor);
-        Raylib.DrawCircleLines(cx, cy, radius, Color.White);
-        Raylib.DrawCircleLines(cx, cy, radius - 7.5f, new Color(255, 255, 255, 120));
+        if (_car.Id != 0)
+        {
+            Rectangle dst = new(cx - 34, cy - 24, 68, 48);
+            Raylib.DrawTexturePro(_car, new Rectangle(0, 0, _car.Width, _car.Height), dst, Vector2.Zero, 0f, Color.White);
+            return;
+        }
 
-        string s = val >= 1000 ? $"{val / 1000}k" : val.ToString();
-        int fontSize = 21;
-        Color textColor = (val == 1 || val == 1000) ? Color.Black : Color.White;
-        Raylib.DrawText(s, cx - Raylib.MeasureText(s, fontSize) / 2, cy - fontSize / 2, fontSize, textColor);
+        Rectangle carRect = new(cx - 38, cy - 20, 76, 40);
+        Raylib.DrawRectangleRec(carRect, LossRed);
+        Raylib.DrawRectangleLinesEx(carRect, 2f, Color.White);
+        UiFont.DrawCenteredInRect("HIT!", carRect, 18, Color.White, isBold: true);
     }
 
-    private static void DrawText(string text, int x, int y, int size, Color color)
+    public void DrawSidePanelBase(decimal currentBet, decimal balance, CrossyDifficulty difficulty, int rounds, int wins, decimal netProfit, bool canChangeDifficulty)
     {
-        Raylib.DrawText(text, x + 3, y + 3, size, new Color(0, 0, 0, 180));
-        Raylib.DrawText(text, x, y, size, color);
+        Raylib.DrawLineEx(new Vector2(1415, 315), new Vector2(1850, 315), 2f, SubtleBorder);
+
+        UiFont.DrawText("DIFFICULTY (CRASH CHANCE)", 1415, 334, 17, TextMuted, isBold: true);
+        DrawDifficultyButton(BtnEasy, "EASY 4%", difficulty == CrossyDifficulty.Easy, canChangeDifficulty);
+        DrawDifficultyButton(BtnMedium, "MED 12%", difficulty == CrossyDifficulty.Medium, canChangeDifficulty);
+        DrawDifficultyButton(BtnHard, "HARD 20%", difficulty == CrossyDifficulty.Hard, canChangeDifficulty);
+
+        UiFont.DrawText("CURRENT BET", 1415, 440, 17, TextMuted, isBold: true);
+        UiFont.DrawText($"{currentBet:N2}", 1415, 464, 34, BurntOrange, isBold: true);
+
+        UiFont.DrawText("AVAILABLE BALANCE", 1640, 440, 17, TextMuted, isBold: true);
+        UiFont.DrawText($"{balance:N2}", 1640, 468, 24, TextDark, isBold: true);
+
+        UiFont.DrawText("TAP CHIPS TO BET", 1415, 516, 17, TextMuted, isBold: true);
+
+        //session stats
+        Raylib.DrawLineEx(new Vector2(1415, 760), new Vector2(1850, 760), 2f, SubtleBorder);
+        UiFont.DrawText("SESSION STATS", 1415, 780, 18, TextMuted, isBold: true);
+        DrawStatRow("RUNS PLAYED", rounds.ToString(), 816, TextDark);
+        DrawStatRow("RUNS WON", wins.ToString(), 856, TextDark);
+        string netStr = netProfit >= 0 ? $"+{netProfit:N2}" : $"{netProfit:N2}";
+        Color netColor = netProfit > 0 ? WinGreen : netProfit < 0 ? LossRed : TextDark;
+        DrawStatRow("NET PROFIT", netStr, 896, netColor);
     }
 
-    private static void DrawCentered(string text, int cx, int y, int size, Color color) =>
-        DrawText(text, cx - Raylib.MeasureText(text, size) / 2, y, size, color);
+    private static void DrawStatRow(string label, string value, int y, Color valueColor)
+    {
+        UiFont.DrawText(label, 1415, y, 19, TextMuted);
+        float vw = UiFont.MeasureText(value, 21, isBold: true).X;
+        UiFont.DrawText(value, 1850 - vw, y - 1, 21, valueColor, isBold: true);
+    }
+
+    public void DrawBettingPhase(decimal currentBet, decimal balance)
+    {
+        if (currentBet > 0)
+        {
+            DrawPrimaryButton(BtnStart, "START CROSSING", 28);
+            DrawSecondaryButton(BtnClear, "CLEAR BET", 20);
+        }
+        else
+        {
+            DrawDisabledButton(BtnStart, "PLACE BET TO START", 24);
+            DrawDisabledButton(BtnClear, "CLEAR BET", 20);
+        }
+
+        DrawChipsGrid(currentBet, balance, interactive: true);
+    }
+
+    public void DrawPlayingPhase(decimal currentBet, decimal currentMult, decimal nextMult, int currentLane, int totalLanes)
+    {
+        DrawPrimaryButton(BtnStep, $"HOP TO LANE {currentLane + 1} ({nextMult:0.00}x)", 24);
+        if (currentLane > 0)
+        {
+            decimal cashoutVal = Math.Round(currentBet * currentMult, 2);
+            DrawSecondaryButton(BtnCashOut, $"CASH OUT {cashoutVal:N2} ({currentMult:0.00}x)", 22);
+        }
+        else
+        {
+            DrawDisabledButton(BtnCashOut, "HOP ONCE TO CASH OUT", 20);
+        }
+
+        DrawChipsGrid(0, 0, interactive: false);
+    }
+
+    public void DrawGameOverPhase(string message, bool isWin)
+    {
+        DrawPrimaryButton(BtnPlayAgain, "PLAY AGAIN", 28);
+        DrawChipsGrid(0, 0, interactive: false);
+
+        Rectangle toast = new(RoadCardRect.X + 160, RoadCardRect.Y + RoadCardRect.Height / 2f - 46, RoadCardRect.Width - 320, 92);
+        Raylib.DrawRectangleRec(toast, isWin ? WinGreen : LossRed);
+        Raylib.DrawRectangleLinesEx(toast, 3f, Color.White);
+        UiFont.DrawCenteredInRect(message, toast, 26, Color.White, isBold: true);
+    }
+
+    private void DrawChipsGrid(decimal bet, decimal balance, bool interactive)
+    {
+        Vector2 mouse = GameCanvas.GetMousePosition();
+        for (int i = 0; i < ChipValues.Length; i++)
+        {
+            var b = GetChipBounds(i, ChipValues.Length);
+            bool affordable = interactive && (bet + ChipValues[i] <= balance);
+            bool hovered = affordable && Raylib.CheckCollisionPointRec(mouse, b);
+
+            Rectangle drawRect = hovered
+                ? new Rectangle(b.X - 3f, b.Y - 4f, b.Width + 6f, b.Height + 6f)
+                : b;
+
+            if (_chips.TryGetValue(ChipValues[i], out var tex) && tex.Id != 0)
+            {
+                Raylib.DrawTexturePro(
+                    tex,
+                    new Rectangle(0, 0, tex.Width, tex.Height),
+                    drawRect,
+                    Vector2.Zero, 0f, affordable ? Color.White : Dimmed);
+            }
+        }
+    }
+
+    private static void DrawDifficultyButton(Rectangle bounds, string label, bool selected, bool enabled)
+    {
+        if (selected)
+        {
+            Raylib.DrawRectangleRec(bounds, BurntOrange);
+            UiFont.DrawCenteredInRect(label, bounds, 18, Color.White, isBold: true);
+            return;
+        }
+
+        bool hovered = enabled && Raylib.CheckCollisionPointRec(GameCanvas.GetMousePosition(), bounds);
+        Raylib.DrawRectangleRec(bounds, enabled ? CardBg : new Color(235, 237, 240, 255));
+        Raylib.DrawRectangleLinesEx(bounds, 2f, hovered ? BurntOrange : BorderColor);
+        UiFont.DrawCenteredInRect(label, bounds, 18, enabled ? (hovered ? BurntOrange : TextDark) : TextMuted, isBold: true);
+    }
+
+    private static void DrawPrimaryButton(Rectangle bounds, string label, int fontSize)
+    {
+        bool hovered = Raylib.CheckCollisionPointRec(GameCanvas.GetMousePosition(), bounds);
+        Rectangle rect = hovered
+            ? new Rectangle(bounds.X - 3f, bounds.Y - 4f, bounds.Width + 6f, bounds.Height + 8f)
+            : bounds;
+        Color tint = hovered ? new Color(210, 210, 210, 255) : Color.White;
+        UiButton.DrawNinePatch(rect, tint);
+        UiFont.DrawCenteredInRect(label, rect, fontSize, Color.White, isBold: true);
+    }
+
+    private static void DrawSecondaryButton(Rectangle bounds, string label, int fontSize)
+    {
+        bool hovered = Raylib.CheckCollisionPointRec(GameCanvas.GetMousePosition(), bounds);
+        Rectangle rect = hovered
+            ? new Rectangle(bounds.X - 2f, bounds.Y - 2f, bounds.Width + 4f, bounds.Height + 4f)
+            : bounds;
+        Raylib.DrawRectangleRec(rect, hovered ? new Color(248, 249, 251, 255) : CardBg);
+        Raylib.DrawRectangleLinesEx(rect, 2f, hovered ? BurntOrange : BorderColor);
+        UiFont.DrawCenteredInRect(label, rect, fontSize, hovered ? BurntOrange : TextDark, isBold: true);
+    }
+
+    private static void DrawDisabledButton(Rectangle bounds, string label, int fontSize)
+    {
+        Raylib.DrawRectangleRec(bounds, new Color(235, 237, 240, 255));
+        Raylib.DrawRectangleLinesEx(bounds, 2f, SubtleBorder);
+        UiFont.DrawCenteredInRect(label, bounds, fontSize, TextMuted, isBold: true);
+    }
 }

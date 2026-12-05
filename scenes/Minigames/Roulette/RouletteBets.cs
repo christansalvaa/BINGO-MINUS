@@ -1,7 +1,7 @@
-// Roulette rules + bet bookkeeping (no drawing here, so it is easy to test).
-// European single-zero wheel: 37 pockets (0-36). Every bet pays 36 / (numbers covered) to 1 in total,
-// which gives the classic table: straight 35:1, split 17:1, street/trio 11:1, corner 8:1,
-// six line 5:1, dozen/column 2:1, even-money bets 1:1.
+//roulette rules + bet bookkeeping (no drawing here, so it is easy to test).
+//european single-zero wheel: 37 pockets (0-36). every bet pays 36 / (numbers covered) to 1 in total,
+//which gives the classic table: straight 35:1, split 17:1, street/trio 11:1, corner 8:1,
+//six line 5:1, dozen/column 2:1, even-money bets 1:1.
 
 using System.Numerics;
 
@@ -18,7 +18,7 @@ internal static class RouletteRules
 {
     public const int PocketCount = 37;
 
-    // Physical pocket order on a European wheel, clockwise starting at zero.
+    //physical pocket order on a european wheel, clockwise starting at zero.
     public static readonly int[] WheelOrder =
     [
         0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14,
@@ -44,17 +44,17 @@ internal static class RouletteRules
         return result;
     }
 
-    // Profit multiplier (the "35" in 35:1).
+    //profit multiplier (the "35" in 35:1).
     public static int PayoutRatio(int coveredCount) => 36 / coveredCount - 1;
 
-    // Total coins handed back for a winning bet (stake included).
+    //total coins handed back for a winning bet (stake included).
     public static decimal GrossReturn(decimal stake, int coveredCount) => stake * 36m / coveredCount;
 }
 
-// A place on the table where chips can go (straight, split, street, corner, dozen, ...).
+//a place on the table where chips can go (straight, split, street, corner, dozen, ...).
 internal sealed record RouletteBetSpot(string Label, int[] Numbers, Vector2 Anchor)
 {
-    // Same covered numbers = same spot, so chips on it stack.
+    //same covered numbers = same spot, so chips on it stack.
     public string Key { get; } = string.Join(',', Numbers.OrderBy(n => n));
 
     public int PayoutRatio => RouletteRules.PayoutRatio(Numbers.Length);
@@ -74,7 +74,7 @@ internal sealed class RouletteBet
     }
 }
 
-// Everything the player has staked this round, with undo support.
+//everything the player has staked this round, with undo support.
 internal sealed class RouletteBetBook
 {
     private readonly Dictionary<string, RouletteBet> _bets = new();
@@ -104,7 +104,7 @@ internal sealed class RouletteBetBook
         _placements.Add((spot.Key, amount));
     }
 
-    // Removes the most recent chip placement and tells the caller how much to refund.
+    //removes the most recent chip placement and tells the caller how much to refund.
     public bool TryUndo(out decimal refunded)
     {
         refunded = 0m;
@@ -121,7 +121,7 @@ internal sealed class RouletteBetBook
         return true;
     }
 
-    // Removes every chip on one spot (right click) and returns the refund.
+    //removes every chip on one spot (right click) and returns the refund.
     public decimal RemoveSpot(RouletteBetSpot spot)
     {
         if (!_bets.Remove(spot.Key, out var bet)) return 0m;
@@ -141,7 +141,7 @@ internal sealed class RouletteBetBook
     public List<(RouletteBetSpot Spot, decimal Amount)> Snapshot() =>
         _bets.Values.Select(b => (b.Spot, b.Amount)).ToList();
 
-    // Total coins returned to the player for this winning number (stake of winning bets included).
+    //total coins returned to the player for this winning number (stake of winning bets included).
     public decimal Settle(int winningNumber)
     {
         decimal total = 0m;

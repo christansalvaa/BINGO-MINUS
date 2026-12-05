@@ -1,7 +1,7 @@
-// Color Game rules + bet bookkeeping (no drawing here, so it is easy to test).
-// Standard Perya rules: 3 dice, each with the 6 colours (one per face).
-// A bet on a colour pays 1:1 for EVERY die that lands on it:
-//   0 dice -> stake lost | 1 die -> stake + 1x | 2 dice -> stake + 2x | 3 dice -> stake + 3x
+//color game rules + bet bookkeeping (no drawing here, so it is easy to test).
+//standard perya rules: 3 dice, each with the 6 colours (one per face).
+//a bet on a colour pays 1:1 for every die that lands on it:
+//0 dice -> stake lost | 1 die -> stake + 1x | 2 dice -> stake + 2x | 3 dice -> stake + 3x
 
 namespace BINGO_MINUS;
 
@@ -34,13 +34,13 @@ internal static class ColorGameRules
 
     public static int Matches(DiceColor color, DiceColor[] dice) => dice.Count(d => d == color);
 
-    // Total coins handed back for one colour bet (stake included).
+    //total coins handed back for one colour bet (stake included).
     public static decimal GrossReturn(decimal stake, int matches) => matches == 0 ? 0m : stake * (1 + matches);
 
     public static string NameOf(DiceColor color) => color.ToString().ToUpperInvariant();
 }
 
-// Everything the player has staked this round, with undo support.
+//everything the player has staked this round, with undo support.
 internal sealed class ColorGameBetBook
 {
     private readonly decimal[] _stakes = new decimal[ColorGameRules.All.Length];
@@ -73,7 +73,7 @@ internal sealed class ColorGameBetBook
         return true;
     }
 
-    // Removes every chip on one colour (right click) and returns the refund.
+    //removes every chip on one colour (right click) and returns the refund.
     public decimal RemoveColor(DiceColor color)
     {
         decimal refund = _stakes[(int)color];
@@ -92,7 +92,7 @@ internal sealed class ColorGameBetBook
 
     public decimal[] Snapshot() => (decimal[])_stakes.Clone();
 
-    // Total coins returned to the player for this roll (stake of matching colours included).
+    //total coins returned to the player for this roll (stake of matching colours included).
     public decimal Settle(DiceColor[] dice)
     {
         decimal total = 0m;

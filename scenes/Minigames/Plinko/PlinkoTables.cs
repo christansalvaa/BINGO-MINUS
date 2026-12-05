@@ -14,7 +14,7 @@ internal static class PlinkoTables
 {
     public static readonly int[] SupportedRows = [8, 12, 16];
 
-    // Authentic ~99% RTP binomial Plinko multiplier tables
+    //authentic ~99% rtp binomial plinko multiplier tables
     private static readonly decimal[] Low8 = [5.6m, 2.1m, 1.1m, 1.0m, 0.5m, 1.0m, 1.1m, 2.1m, 5.6m];
     private static readonly decimal[] Med8 = [13m, 3m, 1.3m, 0.7m, 0.4m, 0.7m, 1.3m, 3m, 13m];
     private static readonly decimal[] High8 = [29m, 4m, 1.5m, 0.3m, 0.2m, 0.3m, 1.5m, 4m, 29m];
@@ -69,7 +69,7 @@ internal static class PlinkoTables
         float mid = (totalBuckets - 1) * 0.5f;
         float t = Math.Clamp(MathF.Abs(index - mid) / mid, 0f, 1f);
 
-        // Smooth heat gradient: Center Gold -> Orange -> Hot Coral -> Deep Crimson
+        //smooth heat gradient: center gold -> orange -> hot coral -> deep crimson
         if (t < 0.35f)
         {
             float u = t / 0.35f;

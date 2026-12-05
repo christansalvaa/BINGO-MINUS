@@ -58,7 +58,7 @@ public sealed class BaccaratShoe
             }
         }
 
-        // Fisher-Yates shuffle
+        //fisher-yates shuffle
         for (int i = _cards.Count - 1; i > 0; i--)
         {
             int j = _rng.Next(i + 1);
@@ -107,12 +107,12 @@ public static class BaccaratRules
 
     public static bool ShouldPlayerDraw(int playerTwoCardScore) => playerTwoCardScore <= 5;
 
-    // Standard casino Punto Banco Banker third-card tableau
+    //standard casino punto banco banker third-card tableau
     public static bool ShouldBankerDraw(int bankerTwoCardScore, int? playerThirdCardValue)
     {
         if (playerThirdCardValue is null)
         {
-            // Player stood on 6 or 7
+            //player stood on 6 or 7
             return bankerTwoCardScore <= 5;
         }
 
@@ -149,13 +149,13 @@ public static class BaccaratRules
             BaccaratBetSpot.Player => outcome switch
             {
                 BaccaratOutcome.PlayerWin => wager * 2.00m,
-                BaccaratOutcome.Tie => wager, // Push on tie
+                BaccaratOutcome.Tie => wager, //push on tie
                 _ => 0m
             },
             BaccaratBetSpot.Banker => outcome switch
             {
-                BaccaratOutcome.BankerWin => decimal.Round(wager * 1.95m, 2), // 5% commission
-                BaccaratOutcome.Tie => wager, // Push on tie
+                BaccaratOutcome.BankerWin => decimal.Round(wager * 1.95m, 2), //5% commission
+                BaccaratOutcome.Tie => wager, //push on tie
                 _ => 0m
             },
             BaccaratBetSpot.Tie => outcome == BaccaratOutcome.Tie ? wager * 9.00m : 0m,

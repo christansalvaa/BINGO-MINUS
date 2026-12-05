@@ -13,35 +13,35 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private const int MaxActiveBalls = 28;
     private const int MaxHistory = 13;
 
-    // Layout Regions (1920 x 1080)
+    //layout regions (1920 x 1080)
     private static readonly Rectangle LeftPanelRect = new(36, 114, 462, 936);
     private static readonly Rectangle BoardRect = new(522, 114, 996, 936);
     private static readonly Rectangle RightPanelRect = new(1542, 114, 342, 936);
 
-    // Control Rectangles inside Left Panel
+    //control rectangles inside left panel
     private static readonly Rectangle BetMinusRect = new(60, 183, 63, 60);
     private static readonly Rectangle BetPillRect = new(132, 183, 270, 60);
     private static readonly Rectangle BetPlusRect = new(411, 183, 63, 60);
 
     private static readonly decimal[] BetPresets = [1m, 5m, 10m, 25m, 50m, 100m];
 
-    private static readonly Rectangle HalfBetRect = new(60, 318, 129, 45);
-    private static readonly Rectangle DoubleBetRect = new(202.5f, 318, 129, 45);
-    private static readonly Rectangle MaxBetRect = new(345, 318, 129, 45);
+    private static readonly Rectangle HalfBetRect = new(60, 350, 129, 40);
+    private static readonly Rectangle DoubleBetRect = new(202.5f, 350, 129, 40);
+    private static readonly Rectangle MaxBetRect = new(345, 350, 129, 40);
 
-    private static readonly Rectangle RiskLowRect = new(60, 414, 132, 54);
-    private static readonly Rectangle RiskMedRect = new(201, 414, 132, 54);
-    private static readonly Rectangle RiskHighRect = new(342, 414, 132, 54);
+    private static readonly Rectangle RiskLowRect = new(60, 430, 132, 48);
+    private static readonly Rectangle RiskMedRect = new(201, 430, 132, 48);
+    private static readonly Rectangle RiskHighRect = new(342, 430, 132, 48);
 
-    private static readonly Rectangle Rows8Rect = new(60, 519, 132, 54);
-    private static readonly Rectangle Rows12Rect = new(201, 519, 132, 54);
-    private static readonly Rectangle Rows16Rect = new(342, 519, 132, 54);
+    private static readonly Rectangle Rows8Rect = new(60, 518, 132, 48);
+    private static readonly Rectangle Rows12Rect = new(201, 518, 132, 48);
+    private static readonly Rectangle Rows16Rect = new(342, 518, 132, 48);
 
-    private static readonly Rectangle DropBtnRect = new(60, 606, 414, 102);
-    private static readonly Rectangle AutoToggleRect = new(60, 738, 414, 66);
-    private static readonly Rectangle StatsBoxRect = new(60, 831, 414, 192);
+    private static readonly Rectangle DropBtnRect = new(60, 584, 414, 96);
+    private static readonly Rectangle AutoToggleRect = new(60, 696, 414, 62);
+    private static readonly Rectangle StatsBoxRect = new(60, 774, 414, 246);
 
-    // Out of Coins Modal Rectangles
+    //out of coins modal rectangles
     private static readonly Rectangle ModalBoxRect = new(585, 330, 750, 420);
     private static readonly Rectangle ModalDepositBtnRect = new(630, 638, 308, 72);
     private static readonly Rectangle ModalLobbyBtnRect = new(983, 638, 308, 72);
@@ -50,7 +50,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private readonly CurrencyManager _currency;
     private readonly Random _rand = new();
 
-    // State
+    //state
     private decimal _bet = DefaultBet;
     private PlinkoRisk _risk = PlinkoRisk.Medium;
     private int _rows = 12;
@@ -62,19 +62,19 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private bool _showOutOfCoinsModal;
     private bool _consumedEscapeThisFrame;
 
-    // Session Stats
+    //session stats
     private int _totalDrops;
     private decimal _totalWagered;
     private decimal _totalReturned;
     private decimal _bestWin;
 
-    // Active Simulation Entities
+    //active simulation entities
     private readonly List<PlinkoBall> _balls = [];
     private readonly List<PlinkoParticle> _particles = [];
     private readonly List<FloatingPayout> _popups = [];
     private readonly List<PlinkoDropRecord> _history = [];
 
-    // Board Reactive FX
+    //board reactive fx
     private readonly Dictionary<(int Row, int Col), float> _pegFlashes = [];
     private float[] _bucketBounce = new float[17];
     private float[] _bucketFlash = new float[17];
@@ -111,7 +111,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
 
     public void Stop()
     {
-        // Settle any in-flight balls so the player never loses already-paid wagers on exit
+        //settle any in-flight balls so the player never loses already-paid wagers on exit
         foreach (var ball in _balls)
         {
             decimal mult = PlinkoTables.GetMultipliers(ball.Rows, ball.Risk)[ball.TargetBucket];
@@ -132,7 +132,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private static void UnloadAudio() { }
     private static void PlaySnd(Sfx sfx, float volume = 0.7f, float pitch = 1f) => CasinoSfx.PlayGlobal(sfx, volume, pitch);
 
-    // ---------------- GEOMETRY HELPERS ----------------
+    //geometry helpers
     private float BoardCenterX => BoardRect.X + BoardRect.Width * 0.5f;
     private float PyramidTopY => BoardRect.Y + 87f;
     private float PyramidBottomY => BoardRect.Y + 765f;
@@ -187,10 +187,10 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     {
         int col = index % 3;
         int row = index / 3;
-        return new Rectangle(60 + col * 142.5f, 255 + row * 51, 129, 42);
+        return new Rectangle(60 + col * 142.5f, 252 + row * 46, 129, 40);
     }
 
-    // ---------------- UPDATE ----------------
+    //update
     public void Update(float deltaTime)
     {
         if (IsFinished) return;
@@ -204,12 +204,12 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             return;
         }
 
-        // Decay timers
+        //decay timers
         if (_chutePulse > 0f) _chutePulse = Math.Max(0f, _chutePulse - dt * 3.8f);
         if (_screenShake > 0f) _screenShake = Math.Max(0f, _screenShake - dt * 3.0f);
         if (_pegSoundCooldown > 0f) _pegSoundCooldown = Math.Max(0f, _pegSoundCooldown - dt);
 
-        // Decay peg flashes
+        //decay peg flashes
         if (_pegFlashes.Count > 0)
         {
             var keys = new List<(int, int)>(_pegFlashes.Keys);
@@ -221,7 +221,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Decay bucket animations
+        //decay bucket animations
         for (int i = 0; i < _bucketBounce.Length; i++)
         {
             if (_bucketBounce[i] > 0f) _bucketBounce[i] = Math.Max(0f, _bucketBounce[i] - dt * 4.5f);
@@ -237,7 +237,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     {
         bool hasActiveBalls = _balls.Count > 0;
 
-        // Bet Minus / Plus
+        //bet minus / plus
         if (UiImageButton.WasClicked(BetMinusRect))
         {
             _bet = Math.Max(MinimumBet, _bet - GetBetStep(_bet, false));
@@ -250,7 +250,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             PlaySnd(Sfx.Click, 0.5f, 1.08f);
         }
 
-        // Quick Presets
+        //quick presets
         for (int i = 0; i < BetPresets.Length; i++)
         {
             if (UiImageButton.WasClicked(GetPresetRect(i)))
@@ -260,7 +260,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Modifiers: 1/2, 2X, MAX
+        //modifiers: 1/2, 2x, max
         if (UiImageButton.WasClicked(HalfBetRect))
         {
             _bet = Math.Max(MinimumBet, decimal.Round(_bet * 0.5m, 2));
@@ -286,7 +286,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Risk & Rows (locked only while balls are actively falling to keep board consistent)
+        //risk & rows (locked only while balls are actively falling to keep board consistent)
         if (!hasActiveBalls)
         {
             if (UiImageButton.WasClicked(RiskLowRect) && _risk != PlinkoRisk.Low)
@@ -319,7 +319,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Auto Drop Toggle
+        //auto drop toggle
         if (UiImageButton.WasClicked(AutoToggleRect))
         {
             _autoDrop = !_autoDrop;
@@ -327,13 +327,13 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             PlaySnd(Sfx.Click, 0.6f, _autoDrop ? 1.15f : 0.85f);
         }
 
-        // Manual Drop Button or Spacebar
+        //manual drop button or spacebar
         if (UiImageButton.WasClicked(DropBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Space))
         {
             TrySpawnBall(isManual: true);
         }
 
-        // Auto Drop Ticker
+        //auto drop ticker
         if (_autoDrop)
         {
             _autoDropTimer -= dt;
@@ -389,7 +389,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         float ballRadius = GetBallRadius(rows);
         float pegRadius = GetPegRadius(rows);
 
-        // Generate exact unbiased binomial path
+        //generate exact unbiased binomial path
         var waypoints = new List<Vector2>(rows + 2);
         var pegCoords = new List<(int Row, int Col)>(rows);
 
@@ -402,8 +402,8 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             Vector2 pegPos = GetPegPosition(rows, r, k);
             pegCoords.Add((r, k));
 
-            // Decide bounce direction for next row
-            int dir = _rand.Next(2); // 0 = left, 1 = right
+            //decide bounce direction for next row
+            int dir = _rand.Next(2); //0 = left, 1 = right
             float sideOffset = (dir == 0 ? -1f : 1f) * (pegRadius * 0.45f);
             float microJitter = ((float)_rand.NextDouble() - 0.5f) * 2.5f;
             waypoints.Add(new Vector2(pegPos.X + sideOffset + microJitter, pegPos.Y - pegRadius - ballRadius * 0.85f));
@@ -415,7 +415,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         Rectangle bucketRect = GetBucketRect(rows, targetBucket);
         waypoints.Add(new Vector2(bucketRect.X + bucketRect.Width * 0.5f, BucketTopY + 12f));
 
-        // Segment speed scales smoothly with row count so 8, 12, and 16 rows all feel snappy
+        //segment speed scales smoothly with row count so 8, 12, and 16 rows all feel snappy
         float segDuration = rows switch
         {
             8 => 0.175f,
@@ -459,7 +459,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 ball.SegmentT -= 1f;
                 ball.SegmentIndex++;
 
-                // Did we just hit a peg?
+                //did we just hit a peg?
                 int pegIdx = ball.SegmentIndex - 1;
                 if (pegIdx >= 0 && pegIdx < ball.PegCoords.Count)
                 {
@@ -474,7 +474,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                     }
                 }
 
-                // Did we reach the bucket?
+                //did we reach the bucket?
                 if (ball.SegmentIndex >= ball.Waypoints.Count - 1)
                 {
                     SettleBall(ball);
@@ -489,7 +489,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 Vector2 p1 = ball.Waypoints[ball.SegmentIndex + 1];
                 float t = Math.Clamp(ball.SegmentT, 0f, 1f);
 
-                // Smooth horizontal ease-out + juicy gravity bounce arc vertically
+                //smooth horizontal ease-out + juicy gravity bounce arc vertically
                 float xEase = ball.SegmentIndex == 0 ? t : 1f - MathF.Pow(1f - t, 1.35f);
                 float x = p0.X + (p1.X - p0.X) * xEase;
 
@@ -523,7 +523,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         _totalReturned += payout;
         if (payout > _bestWin) _bestWin = payout;
 
-        // Bucket visual bounce & flash
+        //bucket visual bounce & flash
         if (ball.TargetBucket < _bucketBounce.Length)
         {
             _bucketBounce[ball.TargetBucket] = 1f;
@@ -534,16 +534,16 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         Vector2 burstOrigin = new(bucketRect.X + bucketRect.Width * 0.5f, BucketTopY + 10f);
         Color bucketColor = PlinkoTables.GetBucketColor(ball.TargetBucket, mults.Length);
 
-        // Record history
+        //record history
         _history.Insert(0, new PlinkoDropRecord(mult, ball.Bet, payout, profit, bucketColor));
         if (_history.Count > MaxHistory) _history.RemoveAt(_history.Count - 1);
 
-        // Floating text popup
+        //floating text popup
         string popText = mult >= 5m ? $"{PlinkoTables.FormatMultiplier(mult)}  +{payout:0.##}" : $"+{payout:0.##}";
         Color popColor = mult >= 5m ? Color.Gold : mult >= 1m ? Color.Lime : new Color(220, 170, 130, 255);
         _popups.Add(new FloatingPayout(burstOrigin + new Vector2(0, -14), popText, popColor, mult >= 5m ? 20 : 15));
 
-        // Particle burst scaled by win tier
+        //particle burst scaled by win tier
         int particleCount = mult >= 20m ? 36 : mult >= 5m ? 22 : mult >= 1m ? 12 : 5;
         for (int p = 0; p < particleCount; p++)
         {
@@ -558,7 +558,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 mult >= 5m ? 4.5f : 3.2f));
         }
 
-        // Audio & screen shake
+        //audio & screen shake
         if (mult >= 5m)
         {
             PlaySnd(Sfx.BigWin, 0.85f, mult >= 25m ? 1.08f : 1.0f);
@@ -579,7 +579,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         for (int i = _particles.Count - 1; i >= 0; i--)
         {
             var p = _particles[i];
-            p.Velocity.Y += 360f * dt; // Gravity
+            p.Velocity.Y += 360f * dt; //gravity
             p.Position += p.Velocity * dt;
             p.Life -= dt;
             if (p.Life <= 0f) _particles.RemoveAt(i);
@@ -594,17 +594,20 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // ---------------- DRAW ----------------
+    //draw
+    private static Texture2D _bgTex;
+    private static bool _bgLoaded;
+
     public void Draw()
     {
-        // Background
-        Raylib.ClearBackground(new Color(14, 19, 34, 255));
+        if (!_bgLoaded)
+        {
+            _bgTex = UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
+            _bgLoaded = true;
+        }
 
-        // Subtle grid mesh
-        for (int x = 0; x < GameCanvas.Width; x += 96)
-            Raylib.DrawLine(x, 93, x, GameCanvas.Height, new Color(255, 255, 255, 4));
-        for (int y = 93; y < GameCanvas.Height; y += 96)
-            Raylib.DrawLine(0, y, GameCanvas.Width, y, new Color(255, 255, 255, 4));
+        //background
+        CasinoArt.DrawBgNinePatch(_bgTex);
 
         float shakeX = _screenShake > 0f ? ((float)_rand.NextDouble() * 2f - 1f) * 9f * _screenShake : 0f;
         float shakeY = _screenShake > 0f ? ((float)_rand.NextDouble() * 2f - 1f) * 9f * _screenShake : 0f;
@@ -627,85 +630,85 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
 
     private void DrawLeftControls()
     {
-        Raylib.DrawRectangleRec(LeftPanelRect, new Color(19, 25, 40, 255));
-        Raylib.DrawRectangleLinesEx(LeftPanelRect, 2, new Color(255, 255, 255, 22));
+        Raylib.DrawRectangleRec(LeftPanelRect, Color.White);
+        Raylib.DrawRectangleLinesEx(LeftPanelRect, 2, new Color(210, 214, 220, 255));
 
-        // Header Accent
-        UiFont.DrawText("BET AMOUNT", 60, 144, 18, new Color(156, 168, 192, 255), isBold: true);
+        //header accent
+        UiFont.DrawText("BET AMOUNT", 60, 144, 18, new Color(115, 122, 135, 255), isBold: true);
 
-        // Minus / Pill / Plus
-        DrawStyledButton(BetMinusRect, "-", 33, new Color(30, 40, 62, 255), Color.White);
-        Raylib.DrawRectangleRec(BetPillRect, new Color(11, 15, 25, 255));
-        Raylib.DrawRectangleLinesEx(BetPillRect, 1.5f, Color.Gold);
-        UiFont.DrawCenteredInRect($"{_bet:N2}", BetPillRect, 27, Color.Gold, isBold: true);
-        DrawStyledButton(BetPlusRect, "+", 33, new Color(30, 40, 62, 255), Color.White);
+        //minus / pill / plus
+        DrawStyledButton(BetMinusRect, "-", 33, new Color(245, 246, 248, 255), new Color(30, 35, 45, 255));
+        Raylib.DrawRectangleRec(BetPillRect, new Color(248, 249, 251, 255));
+        Raylib.DrawRectangleLinesEx(BetPillRect, 2f, new Color(220, 102, 38, 255));
+        UiFont.DrawCenteredInRect($"{_bet:N2}", BetPillRect, 27, new Color(220, 102, 38, 255), isBold: true);
+        DrawStyledButton(BetPlusRect, "+", 33, new Color(245, 246, 248, 255), new Color(30, 35, 45, 255));
 
-        // Quick Bet Presets
+        //quick bet presets
         for (int i = 0; i < BetPresets.Length; i++)
         {
             Rectangle r = GetPresetRect(i);
             bool active = _bet == BetPresets[i];
-            DrawTogglePill(r, $"{BetPresets[i]:0}", active, Color.Gold, 19.5f);
+            DrawTogglePill(r, $"{BetPresets[i]:0}", active, new Color(220, 102, 38, 255), 19.5f);
         }
 
-        // Modifiers
-        DrawStyledButton(HalfBetRect, "1/2", 19.5f, new Color(26, 34, 52, 255), Color.LightGray);
-        DrawStyledButton(DoubleBetRect, "2X", 19.5f, new Color(26, 34, 52, 255), Color.LightGray);
-        DrawStyledButton(MaxBetRect, "MAX", 19.5f, new Color(38, 32, 16, 255), Color.Gold, borderOverride: Color.Gold);
+        //modifiers
+        DrawStyledButton(HalfBetRect, "1/2", 19.5f, new Color(245, 246, 248, 255), new Color(30, 35, 45, 255));
+        DrawStyledButton(DoubleBetRect, "2X", 19.5f, new Color(245, 246, 248, 255), new Color(30, 35, 45, 255));
+        DrawStyledButton(MaxBetRect, "MAX", 19.5f, new Color(255, 245, 238, 255), new Color(220, 102, 38, 255), borderOverride: new Color(220, 102, 38, 255));
 
-        // Risk Level
+        //risk level
         bool locked = _balls.Count > 0;
-        UiFont.DrawText(locked ? "RISK LEVEL (LOCKED IN FLIGHT)" : "RISK LEVEL", 60, 381, 18,
-            locked ? new Color(245, 158, 11, 220) : new Color(156, 168, 192, 255), isBold: true);
+        UiFont.DrawText(locked ? "RISK LEVEL (LOCKED IN FLIGHT)" : "RISK LEVEL", 60, 404, 18,
+            locked ? new Color(220, 102, 38, 255) : new Color(115, 122, 135, 255), isBold: true);
 
-        DrawTogglePill(RiskLowRect, "LOW", _risk == PlinkoRisk.Low, new Color(34, 197, 94, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.Low);
-        DrawTogglePill(RiskMedRect, "MED", _risk == PlinkoRisk.Medium, new Color(245, 158, 11, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.Medium);
-        DrawTogglePill(RiskHighRect, "HIGH", _risk == PlinkoRisk.High, new Color(239, 68, 68, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.High);
+        DrawTogglePill(RiskLowRect, "LOW", _risk == PlinkoRisk.Low, new Color(22, 163, 74, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.Low);
+        DrawTogglePill(RiskMedRect, "MED", _risk == PlinkoRisk.Medium, new Color(220, 102, 38, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.Medium);
+        DrawTogglePill(RiskHighRect, "HIGH", _risk == PlinkoRisk.High, new Color(220, 38, 38, 255), 19.5f, dimmed: locked && _risk != PlinkoRisk.High);
 
-        // Rows Selector
-        UiFont.DrawText("PEG ROWS", 60, 486, 18, new Color(156, 168, 192, 255), isBold: true);
-        DrawTogglePill(Rows8Rect, "8 ROWS", _rows == 8, Color.Gold, 18, dimmed: locked && _rows != 8);
-        DrawTogglePill(Rows12Rect, "12 ROWS", _rows == 12, Color.Gold, 18, dimmed: locked && _rows != 12);
-        DrawTogglePill(Rows16Rect, "16 ROWS", _rows == 16, Color.Gold, 18, dimmed: locked && _rows != 16);
+        //rows selector
+        UiFont.DrawText("PEG ROWS", 60, 492, 18, new Color(115, 122, 135, 255), isBold: true);
+        DrawTogglePill(Rows8Rect, "8 ROWS", _rows == 8, new Color(220, 102, 38, 255), 18, dimmed: locked && _rows != 8);
+        DrawTogglePill(Rows12Rect, "12 ROWS", _rows == 12, new Color(220, 102, 38, 255), 18, dimmed: locked && _rows != 12);
+        DrawTogglePill(Rows16Rect, "16 ROWS", _rows == 16, new Color(220, 102, 38, 255), 18, dimmed: locked && _rows != 16);
 
-        // Big Drop Ball CTA Button
+        //big drop ball cta button
         bool dropHov = UiImageButton.IsHovered(DropBtnRect);
-        Color dropBg = dropHov ? new Color(34, 197, 94, 255) : new Color(22, 163, 74, 255);
-        Raylib.DrawRectangleRec(DropBtnRect, dropBg);
-        Raylib.DrawRectangleLinesEx(DropBtnRect, 3, dropHov ? Color.White : new Color(134, 239, 172, 255));
-        UiFont.DrawCenteredInRect("DROP BALL", new Rectangle(DropBtnRect.X, DropBtnRect.Y + 15, DropBtnRect.Width, 42), 36, Color.White, isBold: true);
-        UiFont.DrawCenteredInRect($"{_bet:N2} COINS  |  [SPACE]", new Rectangle(DropBtnRect.X, DropBtnRect.Y + 61.5f, DropBtnRect.Width, 30), 18, new Color(220, 255, 230, 255), isBold: true);
+        Rectangle drawDrop = dropHov
+            ? new Rectangle(DropBtnRect.X - 3f, DropBtnRect.Y - 4f, DropBtnRect.Width + 6f, DropBtnRect.Height + 8f)
+            : DropBtnRect;
+        UiButton.DrawNinePatch(drawDrop, dropHov ? new Color(210, 210, 210, 255) : Color.White);
+        UiFont.DrawCenteredInRect("DROP BALL", new Rectangle(drawDrop.X, drawDrop.Y + 15, drawDrop.Width, 42), 36, Color.White, isBold: true);
+        UiFont.DrawCenteredInRect($"{_bet:N2} COINS  |  [SPACE]", new Rectangle(drawDrop.X, drawDrop.Y + 61.5f, drawDrop.Width, 30), 18, Color.White, isBold: true);
 
-        // Auto Drop Toggle
+        //auto drop toggle
         bool autoHov = UiImageButton.IsHovered(AutoToggleRect);
-        Color autoBg = _autoDrop ? new Color(20, 48, 36, 255) : new Color(24, 31, 48, 255);
-        Color autoBorder = _autoDrop ? Color.Lime : (autoHov ? Color.Gold : new Color(255, 255, 255, 35));
+        Color autoBg = _autoDrop ? new Color(255, 245, 238, 255) : new Color(248, 249, 251, 255);
+        Color autoBorder = _autoDrop ? new Color(220, 102, 38, 255) : (autoHov ? new Color(220, 102, 38, 255) : new Color(210, 214, 220, 255));
         Raylib.DrawRectangleRec(AutoToggleRect, autoBg);
-        Raylib.DrawRectangleLinesEx(AutoToggleRect, _autoDrop ? 3 : 1.5f, autoBorder);
-        UiFont.DrawText("AUTO DROP", AutoToggleRect.X + 24, AutoToggleRect.Y + 19.5f, 21, _autoDrop ? Color.White : Color.LightGray, isBold: true);
+        Raylib.DrawRectangleLinesEx(AutoToggleRect, 2f, autoBorder);
+        UiFont.DrawText("AUTO DROP", AutoToggleRect.X + 24, AutoToggleRect.Y + 19.5f, 21, _autoDrop ? new Color(220, 102, 38, 255) : new Color(30, 35, 45, 255), isBold: true);
 
         Rectangle badgeRect = new(AutoToggleRect.X + AutoToggleRect.Width - 99, AutoToggleRect.Y + 12, 81, 42);
-        Raylib.DrawRectangleRec(badgeRect, _autoDrop ? new Color(22, 163, 74, 255) : new Color(42, 50, 68, 255));
-        Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, _autoDrop ? Color.Lime : Color.Gray);
-        UiFont.DrawCenteredInRect(_autoDrop ? "ON" : "OFF", badgeRect, 19.5f, _autoDrop ? Color.White : Color.Gray, isBold: true);
+        Raylib.DrawRectangleRec(badgeRect, _autoDrop ? new Color(220, 102, 38, 255) : new Color(225, 228, 234, 255));
+        UiFont.DrawCenteredInRect(_autoDrop ? "ON" : "OFF", badgeRect, 19.5f, _autoDrop ? Color.White : new Color(115, 122, 135, 255), isBold: true);
 
-        // Session Stats Box
-        Raylib.DrawRectangleRec(StatsBoxRect, new Color(13, 18, 30, 255));
-        Raylib.DrawRectangleLinesEx(StatsBoxRect, 1.5f, new Color(255, 255, 255, 20));
-        UiFont.DrawText("SESSION STATS", StatsBoxRect.X + 21, StatsBoxRect.Y + 15, 16.5f, Color.Gold, isBold: true);
+        //session stats box
+        Raylib.DrawRectangleRec(StatsBoxRect, new Color(248, 249, 251, 255));
+        Raylib.DrawRectangleLinesEx(StatsBoxRect, 1.5f, new Color(210, 214, 220, 255));
+        UiFont.DrawText("SESSION STATS", StatsBoxRect.X + 21, StatsBoxRect.Y + 15, 16.5f, new Color(220, 102, 38, 255), isBold: true);
 
         decimal netProfit = _totalReturned - _totalWagered;
-        Color netColor = netProfit > 0m ? Color.Lime : netProfit < 0m ? new Color(248, 113, 113, 255) : Color.LightGray;
+        Color netColor = netProfit > 0m ? new Color(22, 163, 74, 255) : netProfit < 0m ? new Color(220, 38, 38, 255) : new Color(30, 35, 45, 255);
 
-        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 51, StatsBoxRect.Width - 42, "Balls Dropped", $"{_totalDrops}", Color.White);
-        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 84, StatsBoxRect.Width - 42, "In Flight", $"{_balls.Count}", new Color(147, 197, 253, 255));
-        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 117, StatsBoxRect.Width - 42, "Best Payout", $"{_bestWin:N2}", Color.Gold);
+        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 51, StatsBoxRect.Width - 42, "Balls Dropped", $"{_totalDrops}", new Color(30, 35, 45, 255));
+        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 84, StatsBoxRect.Width - 42, "In Flight", $"{_balls.Count}", new Color(220, 102, 38, 255));
+        DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 117, StatsBoxRect.Width - 42, "Best Payout", $"{_bestWin:N2}", new Color(22, 163, 74, 255));
         DrawStatRow(StatsBoxRect.X + 21, StatsBoxRect.Y + 150, StatsBoxRect.Width - 42, "Net Profit", $"{(netProfit >= 0m ? "+" : "")}{netProfit:N2}", netColor);
     }
 
     private static void DrawStatRow(float x, float y, float width, string label, string value, Color valColor)
     {
-        UiFont.DrawText(label, x, y, 19.5f, new Color(160, 172, 195, 255));
+        UiFont.DrawText(label, x, y, 19.5f, new Color(115, 122, 135, 255));
         float vw = UiFont.MeasureText(value, 19.5f, isBold: true).X;
         UiFont.DrawText(value, x + width - vw, y, 19.5f, valColor, isBold: true);
     }
@@ -713,10 +716,10 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private void DrawBoard(float shakeX, float shakeY)
     {
         Rectangle shiftedBoard = new(BoardRect.X + shakeX, BoardRect.Y + shakeY, BoardRect.Width, BoardRect.Height);
-        Raylib.DrawRectangleRec(shiftedBoard, new Color(15, 21, 36, 255));
-        Raylib.DrawRectangleLinesEx(shiftedBoard, 2, new Color(255, 195, 0, 70));
+        Raylib.DrawRectangleRec(shiftedBoard, Color.White);
+        Raylib.DrawRectangleLinesEx(shiftedBoard, 2, new Color(210, 214, 220, 255));
 
-        // Top Drop Chute / Emitter
+        //top drop chute / emitter
         float cx = BoardCenterX + shakeX;
         float chuteY = BoardRect.Y + 18f + shakeY;
         Color riskAccent = PlinkoTables.GetRiskAccentColor(_risk);
@@ -725,11 +728,11 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             Raylib.DrawCircleV(new Vector2(cx, chuteY + 8), 16f + (1f - _chutePulse) * 26f,
                 new Color(riskAccent.R, riskAccent.G, riskAccent.B, (byte)(120 * _chutePulse)));
         }
-        Raylib.DrawRectangleRounded(new Rectangle(cx - 32, chuteY - 6, 64, 18), 0.5f, 6, new Color(30, 40, 64, 255));
-        Raylib.DrawRectangleRoundedLinesEx(new Rectangle(cx - 32, chuteY - 6, 64, 18), 0.5f, 6, 1.5f, new Color(255, 215, 0, 150));
+        Raylib.DrawRectangleRounded(new Rectangle(cx - 32, chuteY - 6, 64, 18), 0.5f, 6, new Color(245, 246, 248, 255));
+        Raylib.DrawRectangleRoundedLinesEx(new Rectangle(cx - 32, chuteY - 6, 64, 18), 0.5f, 6, 1.5f, new Color(220, 102, 38, 255));
         Raylib.DrawCircleV(new Vector2(cx, chuteY + 10), 6f, riskAccent);
 
-        // Draw Peg Pyramid (rows 0.._rows-1, columns -1..r+1 so outer boundary pegs frame every bucket)
+        //draw peg pyramid (rows 0.._rows-1, columns -1..r+1 so outer boundary pegs frame every bucket)
         float pegRadius = GetPegRadius(_rows);
         for (int r = 0; r < _rows; r++)
         {
@@ -741,19 +744,19 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 if (_pegFlashes.TryGetValue((r, col), out float flash) && flash > 0f)
                 {
                     float ringR = pegRadius + (1f - flash) * 14f;
-                    Raylib.DrawCircleV(pos, ringR, new Color(255, 215, 0, (int)(110 * flash)));
-                    Raylib.DrawCircleV(pos, pegRadius + 1.5f * flash, Color.Gold);
+                    Raylib.DrawCircleV(pos, ringR, new Color(220, 102, 38, (int)(110 * flash)));
+                    Raylib.DrawCircleV(pos, pegRadius + 1.5f * flash, new Color(220, 102, 38, 255));
                 }
                 else
                 {
-                    Color pegColor = isBoundary ? new Color(115, 130, 165, 220) : new Color(225, 232, 248, 255);
-                    Raylib.DrawCircleV(pos + new Vector2(0, 1.5f), pegRadius, new Color(0, 0, 0, 110));
+                    Color pegColor = isBoundary ? new Color(175, 182, 195, 255) : new Color(55, 62, 75, 255);
+                    Raylib.DrawCircleV(pos + new Vector2(0, 1.5f), pegRadius, new Color(0, 0, 0, 35));
                     Raylib.DrawCircleV(pos, pegRadius, pegColor);
                 }
             }
         }
 
-        // Draw Multiplier Buckets & Track Hovered Bucket
+        //draw multiplier buckets & track hovered bucket
         decimal[] mults = PlinkoTables.GetMultipliers(_rows, _risk);
         int hoveredBucket = -1;
         Vector2 mouse = GameCanvas.GetMousePosition();
@@ -772,10 +775,10 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             Color baseColor = PlinkoTables.GetBucketColor(b, mults.Length);
             float flash = b < _bucketFlash.Length ? _bucketFlash[b] : 0f;
 
-            // Shadow
-            Raylib.DrawRectangleRounded(new Rectangle(rect.X, rect.Y + 4, rect.Width, rect.Height), 0.25f, 4, new Color(0, 0, 0, 140));
+            //shadow
+            Raylib.DrawRectangleRounded(new Rectangle(rect.X, rect.Y + 3, rect.Width, rect.Height), 0.25f, 4, new Color(0, 0, 0, 35));
 
-            // Fill
+            //fill
             Color fill = flash > 0f
                 ? new Color(
                     (byte)Math.Min(255, baseColor.R + 120 * flash),
@@ -785,7 +788,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 : baseColor;
             Raylib.DrawRectangleRounded(rect, 0.25f, 4, fill);
 
-            // Top glossy rim
+            //top glossy rim
             Raylib.DrawRectangleRoundedLinesEx(rect, 0.25f, 4, hoveredBucket == b ? 2.5f : 1f,
                 hoveredBucket == b ? Color.White : new Color(255, 255, 255, 70));
 
@@ -797,7 +800,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             UiFont.DrawCenteredInRect(label, rect, fontSize, textColor, isBold: true);
         }
 
-        // Draw Balls & Glowing Trails
+        //draw balls & glowing trails
         float ballRadius = GetBallRadius(_rows);
         foreach (var ball in _balls)
         {
@@ -816,7 +819,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             Raylib.DrawCircleV(bp + new Vector2(-ballRadius * 0.3f, -ballRadius * 0.3f), ballRadius * 0.28f, new Color(255, 255, 255, 200));
         }
 
-        // Draw Particles
+        //draw particles
         foreach (var p in _particles)
         {
             float alpha = Math.Clamp(p.Life / p.MaxLife, 0f, 1f);
@@ -824,7 +827,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
                 new Color(p.Color.R, p.Color.G, p.Color.B, (byte)(255 * alpha)));
         }
 
-        // Draw Floating Payout Popups
+        //draw floating payout popups
         foreach (var pop in _popups)
         {
             float alpha = Math.Clamp(pop.Life / pop.MaxLife, 0f, 1f);
@@ -835,10 +838,10 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             UiFont.DrawText(pop.Text, pop.Position.X - tw * 0.5f, pop.Position.Y, pop.FontSize, c, isBold: true);
         }
 
-        // Bottom Info Bar (Bucket Hover Probability & Profit Preview)
+        //bottom info bar (bucket hover probability & profit preview)
         Rectangle infoBar = new(BoardRect.X + 27, BoardRect.Y + BoardRect.Height - 48, BoardRect.Width - 54, 36);
-        Raylib.DrawRectangleRec(infoBar, new Color(11, 15, 26, 220));
-        Raylib.DrawRectangleLinesEx(infoBar, 1.5f, new Color(255, 255, 255, 18));
+        Raylib.DrawRectangleRec(infoBar, new Color(245, 246, 248, 255));
+        Raylib.DrawRectangleLinesEx(infoBar, 1.5f, new Color(210, 214, 220, 255));
 
         if (hoveredBucket >= 0)
         {
@@ -847,27 +850,27 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
             decimal winAmt = decimal.Round(_bet * m, 2);
             string probText = probPct < 0.01 ? $"{probPct:0.0000}%" : $"{probPct:0.00}%";
             string info = $"SLOT #{hoveredBucket + 1}   |   PAYOUT: {PlinkoTables.FormatMultiplier(m)}   |   ODDS: {probText}   |   WIN: {winAmt:N2} COINS";
-            UiFont.DrawCenteredInRect(info, infoBar, 18, Color.Gold, isBold: true);
+            UiFont.DrawCenteredInRect(info, infoBar, 18, new Color(220, 102, 38, 255), isBold: true);
         }
         else
         {
             decimal maxM = mults[0];
             string tip = $"MAX MULTIPLIER: {PlinkoTables.FormatMultiplier(maxM)}   |   HOVER ANY BUCKET FOR ODDS   |   99.0% RTP";
-            UiFont.DrawCenteredInRect(tip, infoBar, 18, new Color(150, 165, 190, 255), isBold: false);
+            UiFont.DrawCenteredInRect(tip, infoBar, 18, new Color(115, 122, 135, 255), isBold: false);
         }
     }
 
     private void DrawRightHistory()
     {
-        Raylib.DrawRectangleRec(RightPanelRect, new Color(19, 25, 40, 255));
-        Raylib.DrawRectangleLinesEx(RightPanelRect, 3, new Color(255, 255, 255, 22));
+        Raylib.DrawRectangleRec(RightPanelRect, Color.White);
+        Raylib.DrawRectangleLinesEx(RightPanelRect, 2, new Color(210, 214, 220, 255));
 
-        UiFont.DrawText("RECENT DROPS", RightPanelRect.X + 24, RightPanelRect.Y + 24, 19.5f, Color.Gold, isBold: true);
-        Raylib.DrawLine((int)RightPanelRect.X + 21, (int)RightPanelRect.Y + 57, (int)(RightPanelRect.X + RightPanelRect.Width - 21), (int)RightPanelRect.Y + 57, new Color(255, 255, 255, 20));
+        UiFont.DrawText("RECENT DROPS", RightPanelRect.X + 24, RightPanelRect.Y + 24, 19.5f, new Color(220, 102, 38, 255), isBold: true);
+        Raylib.DrawLine((int)RightPanelRect.X + 21, (int)RightPanelRect.Y + 57, (int)(RightPanelRect.X + RightPanelRect.Width - 21), (int)RightPanelRect.Y + 57, new Color(230, 233, 238, 255));
 
         if (_history.Count == 0)
         {
-            UiFont.DrawCenteredInRect("Drop a ball to start!", new Rectangle(RightPanelRect.X, RightPanelRect.Y + 180, RightPanelRect.Width, 45), 19.5f, Color.Gray);
+            UiFont.DrawCenteredInRect("Drop a ball to start!", new Rectangle(RightPanelRect.X, RightPanelRect.Y + 180, RightPanelRect.Width, 45), 19.5f, new Color(115, 122, 135, 255));
             return;
         }
 
@@ -876,23 +879,23 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         {
             var rec = _history[i];
             Rectangle rowRect = new(RightPanelRect.X + 18, y, RightPanelRect.Width - 36, 57);
-            Raylib.DrawRectangleRec(rowRect, i == 0 ? new Color(28, 36, 58, 255) : new Color(14, 19, 32, 230));
-            Raylib.DrawRectangleLinesEx(rowRect, 1.5f, i == 0 ? new Color(255, 215, 0, 100) : new Color(255, 255, 255, 14));
+            Raylib.DrawRectangleRec(rowRect, i == 0 ? new Color(255, 245, 238, 255) : new Color(248, 249, 251, 255));
+            Raylib.DrawRectangleLinesEx(rowRect, 1.5f, i == 0 ? new Color(220, 102, 38, 255) : new Color(210, 214, 220, 255));
 
-            // Multiplier Badge
+            //multiplier badge
             Rectangle badge = new(rowRect.X + 9, rowRect.Y + 9, 93, 39);
             Raylib.DrawRectangleRounded(badge, 0.3f, 4, rec.BucketColor);
             UiFont.DrawCenteredInRect(PlinkoTables.FormatMultiplier(rec.Multiplier), badge, 18, Color.White, isBold: true);
 
-            // Payout & Net
+            //payout & net
             string payText = $"{rec.Payout:N2}";
-            Color payColor = rec.Profit >= 0m ? Color.Lime : new Color(235, 120, 120, 255);
+            Color payColor = rec.Profit >= 0m ? new Color(22, 163, 74, 255) : new Color(220, 38, 38, 255);
             float pw = UiFont.MeasureText(payText, 19.5f, isBold: true).X;
             UiFont.DrawText(payText, rowRect.X + rowRect.Width - pw - 12, rowRect.Y + 7.5f, 19.5f, payColor, isBold: true);
 
             string diffText = $"{(rec.Profit >= 0m ? "+" : "")}{rec.Profit:N2}";
             float dw = UiFont.MeasureText(diffText, 15).X;
-            UiFont.DrawText(diffText, rowRect.X + rowRect.Width - dw - 12, rowRect.Y + 31.5f, 15, new Color(150, 162, 185, 255));
+            UiFont.DrawText(diffText, rowRect.X + rowRect.Width - dw - 12, rowRect.Y + 31.5f, 15, new Color(115, 122, 135, 255));
 
             y += 64.5f;
         }
@@ -901,29 +904,27 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
     private static void DrawStyledButton(Rectangle rect, string label, float fontSize, Color bg, Color textCol, Color? borderOverride = null)
     {
         bool hov = UiImageButton.IsHovered(rect);
-        Color fill = hov
-            ? new Color((byte)Math.Min(255, bg.R + 18), (byte)Math.Min(255, bg.G + 18), (byte)Math.Min(255, bg.B + 18), (byte)255)
-            : bg;
+        Color fill = hov ? new Color(255, 245, 238, 255) : bg;
         Raylib.DrawRectangleRec(rect, fill);
-        Raylib.DrawRectangleLinesEx(rect, 1, hov ? Color.Gold : (borderOverride ?? new Color(255, 255, 255, 35)));
-        UiFont.DrawCenteredInRect(label, rect, fontSize, hov ? Color.Gold : textCol, isBold: true);
+        Raylib.DrawRectangleLinesEx(rect, 1.5f, hov ? new Color(220, 102, 38, 255) : (borderOverride ?? new Color(210, 214, 220, 255)));
+        UiFont.DrawCenteredInRect(label, rect, fontSize, hov ? new Color(220, 102, 38, 255) : textCol, isBold: true);
     }
 
     private static void DrawTogglePill(Rectangle rect, string label, bool selected, Color accent, float fontSize, bool dimmed = false)
     {
         bool hov = !dimmed && UiImageButton.IsHovered(rect);
         Color bg = selected
-            ? new Color((byte)(accent.R * 0.22f + 16), (byte)(accent.G * 0.22f + 20), (byte)(accent.B * 0.22f + 32), (byte)255)
-            : new Color(24, 31, 48, dimmed ? 140 : 255);
-        Color border = selected ? accent : (hov ? Color.Gold : new Color(255, 255, 255, dimmed ? 15 : 32));
-        Color txt = selected ? accent : (dimmed ? new Color(110, 120, 140, 180) : (hov ? Color.White : Color.LightGray));
+            ? accent
+            : new Color(248, 249, 251, dimmed ? 160 : 255);
+        Color border = selected ? accent : (hov ? new Color(220, 102, 38, 255) : new Color(210, 214, 220, dimmed ? 120 : 255));
+        Color txt = selected ? Color.White : (dimmed ? new Color(160, 165, 175, 200) : (hov ? new Color(220, 102, 38, 255) : new Color(30, 35, 45, 255)));
 
         Raylib.DrawRectangleRec(rect, bg);
-        Raylib.DrawRectangleLinesEx(rect, selected ? 2 : 1, border);
+        Raylib.DrawRectangleLinesEx(rect, selected ? 2 : 1.5f, border);
         UiFont.DrawCenteredInRect(label, rect, fontSize, txt, isBold: true);
     }
 
-    // ---------------- OUT OF COINS MODAL ----------------
+    //out of coins modal
     private void UpdateOutOfCoinsModal()
     {
         if (UiImageButton.WasClicked(ModalCloseBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Escape))
@@ -976,7 +977,7 @@ public sealed class PlinkoMinigame : IMinigame, IDepositRequester
         UiFont.DrawCenteredInRect("RETURN TO LOBBY", ModalLobbyBtnRect, 22.5f, Color.LightGray, isBold: true);
     }
 
-    // ---------------- HELPER TYPES ----------------
+    //helper types
     private sealed class PlinkoBall
     {
         public decimal Bet;

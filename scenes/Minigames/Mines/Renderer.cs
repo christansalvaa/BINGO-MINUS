@@ -3,55 +3,63 @@ using Raylib_cs;
 
 namespace BINGO_MINUS.Mines
 {
-    /// <summary>All drawing (this was "TextureHandler.DrawGame" in the memory game).</summary>
+    //all drawing (this was "texturehandler.drawgame" in the memory game).
     public static class Renderer
     {
         private const int W = Theme.WindowWidth;
         private const int H = Theme.WindowHeight;
-        private static readonly Color DarkText = new(6, 40, 20, 255);
+        private static Texture2D _bgTex;
+        private static bool _bgLoaded;
 
         public static void Draw()
         {
             Raylib.ClearBackground(Theme.BgBottom);
 
-            // Apply screen shake via rlgl so GameCanvas's outer Camera2D scaling stays intact.
+            //apply subtle shake via rlgl so gamecanvas's outer camera2d scaling stays intact.
             Rlgl.PushMatrix();
-            Rlgl.Translatef(W / 2f + Effects.ShakeOffset.X, H / 2f + Effects.ShakeOffset.Y, 0f);
-            Rlgl.Rotatef(Effects.ShakeRotation, 0f, 0f, 1f);
-            Rlgl.Translatef(-W / 2f, -H / 2f, 0f);
+            Rlgl.Translatef(Effects.ShakeOffset.X, Effects.ShakeOffset.Y, 0f);
 
             DrawBackground();
             DrawLeftPanel();
             DrawTable();
             DrawRightPanel();
-            Effects.DrawSmoke();
 
             Rlgl.PopMatrix();
-
-            Effects.DrawRedSmoke(W, H);   // full-screen, not shaken
 
             if (GameManager.BannerTimer > 0f && GameManager.Banner.Length > 0)
             {
                 float a = Math.Clamp(GameManager.BannerTimer / 0.5f, 0f, 1f);
                 float bw = UI.Measure(GameManager.Banner, 30).X + 54f;
                 Rectangle bannerRect = new((W - bw) / 2f, 99f, bw, 48f);
-                Raylib.DrawRectangleRounded(bannerRect, 0.4f, 8, Theme.Alpha(Theme.Panel, 0.92f * a));
-                UI.RoundedOutline(bannerRect, 0.4f, 2.25f, Theme.Alpha(GameManager.BannerColor, a));
+                Raylib.DrawRectangleRec(bannerRect, Theme.Alpha(Theme.Panel, 0.96f * a));
+                Raylib.DrawRectangleLinesEx(bannerRect, 2f, Theme.Alpha(GameManager.BannerColor, a));
                 UI.TextCenter(GameManager.Banner, W / 2f, 108f, 30, Theme.Alpha(GameManager.BannerColor, a));
             }
         }
 
-        // ------------------------------------------------------------ background
+        //background
         private static void DrawBackground()
         {
-            // drawn bigger than the window so the shake never shows an empty edge
-            Raylib.DrawRectangleGradientV(-150, -150, W + 300, H + 300, Theme.BgTop, Theme.BgBottom);
+            if (!_bgLoaded)
+            {
+                _bgTex = BINGO_MINUS.UiImageButton.LoadTexture("scenes/UI/assets/bg_resizable.png");
+                _bgLoaded = true;
+            }
+
+            if (_bgTex.Id != 0)
+            {
+                BINGO_MINUS.CasinoArt.DrawBgNinePatch(_bgTex, new Rectangle(-150, -150, W + 300, H + 300));
+            }
+            else
+            {
+                Raylib.DrawRectangleGradientV(-150, -150, W + 300, H + 300, Theme.BgTop, Theme.BgBottom);
+            }
         }
 
         private static void Panel(Rectangle r)
         {
-            Raylib.DrawRectangleRounded(r, 0.04f, 10, Theme.Panel);
-            UI.RoundedOutline(r, 0.04f, 3f, Theme.PanelEdge);
+            Raylib.DrawRectangleRec(r, Theme.Panel);
+            Raylib.DrawRectangleLinesEx(r, 2f, Theme.PanelEdge);
         }
 
         private static void Btn(Rectangle r, string text, bool enabled, float size, bool selected = false)
@@ -59,14 +67,17 @@ namespace BINGO_MINUS.Mines
             Vector2 m = BINGO_MINUS.GameCanvas.GetMousePosition();
             bool hover = enabled && Raylib.CheckCollisionPointRec(m, r);
             Color bg = !enabled ? Theme.ButtonOff : selected ? Theme.Accent : hover ? Theme.ButtonHover : Theme.Button;
-            Raylib.DrawRectangleRounded(r, 0.25f, 8, bg);
-            UI.TextIn(r, text, size, enabled ? Theme.Text : Theme.Muted);
+            Raylib.DrawRectangleRec(r, bg);
+            if (!selected)
+                Raylib.DrawRectangleLinesEx(r, 2f, hover ? Theme.Accent : Theme.PanelEdge);
+            Color txt = !enabled ? Theme.Muted : selected ? Color.White : hover ? Theme.Accent : Theme.Text;
+            UI.TextIn(r, text, size, txt);
         }
 
         private static void FieldBox(Rectangle r, bool enabled = true, bool focused = false)
         {
-            Raylib.DrawRectangleRounded(r, 0.18f, 8, enabled ? Theme.Field : Theme.FieldOff);
-            UI.RoundedOutline(r, 0.18f, 3f, focused ? Theme.Cyan : Theme.FieldEdge);
+            Raylib.DrawRectangleRec(r, enabled ? Theme.Field : Theme.FieldOff);
+            Raylib.DrawRectangleLinesEx(r, 2f, focused ? Theme.Accent : Theme.FieldEdge);
         }
 
         private static void Coin(Vector2 center)
@@ -75,7 +86,7 @@ namespace BINGO_MINUS.Mines
             UI.TextCenter("$", center.X, center.Y - 13.5f, 22.5f, new Color(120, 80, 0, 255));
         }
 
-        // -------------------------------------------------------------- left panel
+        //left panel
         private static void DrawLeftPanel()
         {
             Rectangle lp = Layout.LeftPanel;
@@ -87,7 +98,7 @@ namespace BINGO_MINUS.Mines
             bool playing = GameManager.State == GameState.Playing;
             Vector2 m = BINGO_MINUS.GameCanvas.GetMousePosition();
 
-            // --- bet amount
+            //bet amount
             UI.Text("Bet Amount", lx, 141, 21, Theme.Muted);
 
             Rectangle bf = Layout.BetField;
@@ -110,7 +121,7 @@ namespace BINGO_MINUS.Mines
             Btn(Layout.MinBtn, "Min", idle, 21);
             Btn(Layout.MaxBtn, "Max", idle, 21);
 
-            // --- mines / gems
+            //mines / gems
             UI.Text("Mines", lx, 342, 21, Theme.Muted);
             UI.Text("Gems", Layout.GemsBox.X, 342, 21, Theme.Muted);
 
@@ -135,7 +146,7 @@ namespace BINGO_MINUS.Mines
             for (int i = 0; i < Layout.Presets.Length; i++)
                 Btn(Layout.Presets[i], $"{Layout.PresetValues[i]}", idle, 21, idle && selectedMines == Layout.PresetValues[i]);
 
-            // --- total profit
+            //total profit
             double mult = playing ? GameManager.CurrentMultiplier : 1.00;
             double profit = playing ? Math.Round(GameManager.RoundBet * mult - GameManager.RoundBet, 2) : 0.0;
             UI.Text($"Total profit ({mult:F2}x)", lx, 531, 21, Theme.Muted);
@@ -144,7 +155,7 @@ namespace BINGO_MINUS.Mines
                 profit > 0 ? Theme.Green : Theme.Text);
             Coin(new Vector2(Layout.ProfitBox.X + Layout.ProfitBox.Width - 30f, Layout.ProfitBox.Y + Layout.ProfitBox.Height / 2f));
 
-            // --- odds info
+            //odds info
             int picks = playing ? BoardManager.GemsFound : 0;
             int mines = playing ? BoardManager.MineCount : GameManager.Mines;
             if (BoardManager.CardCount - mines - picks > 0)
@@ -157,55 +168,59 @@ namespace BINGO_MINUS.Mines
                 UI.TextRight($"{chance:F1}%", lright, 699, 25.5f, Theme.Text);
             }
 
-            // --- random pick
+            //random pick
             Btn(Layout.RandomBtn, "Random Pick", playing, 25.5f);
 
-            // --- BET / CASHOUT
+            //bet / cashout
             Rectangle mb = Layout.MainBtn;
             bool hov = Raylib.CheckCollisionPointRec(m, mb);
             float mcx = mb.X + mb.Width / 2f;
             if (idle)
             {
-                Raylib.DrawRectangleRounded(mb, 0.2f, 10, hov ? Theme.GreenHover : Theme.Green);
-                UI.TextIn(mb, "BET", 42, DarkText);
+                Rectangle drawMb = hov ? new Rectangle(mb.X - 3f, mb.Y - 4f, mb.Width + 6f, mb.Height + 8f) : mb;
+                BINGO_MINUS.UiButton.DrawNinePatch(drawMb, hov ? new Color(210, 210, 210, 255) : Color.White);
+                UI.TextIn(drawMb, "BET", 42, Color.White);
             }
             else if (playing)
             {
                 bool can = BoardManager.GemsFound > 0;
-                Raylib.DrawRectangleRounded(mb, 0.2f, 10, !can ? Theme.GreenOff : hov ? Theme.GreenHover : Theme.Green);
                 if (can)
                 {
+                    Rectangle drawMb = hov ? new Rectangle(mb.X - 3f, mb.Y - 4f, mb.Width + 6f, mb.Height + 8f) : mb;
+                    BINGO_MINUS.UiButton.DrawNinePatch(drawMb, hov ? new Color(210, 210, 210, 255) : Color.White);
                     double payout = Math.Round(GameManager.RoundBet * GameManager.CurrentMultiplier, 2);
-                    UI.TextCenter("CASHOUT", mcx, mb.Y + 12, 33, DarkText);
-                    UI.TextCenter($"${payout:F2}", mcx, mb.Y + 51, 27, DarkText);
+                    UI.TextCenter("CASHOUT", mcx, drawMb.Y + 12, 33, Color.White);
+                    UI.TextCenter($"${payout:F2}", mcx, drawMb.Y + 51, 27, Color.White);
                 }
                 else
                 {
+                    Raylib.DrawRectangleRec(mb, Theme.ButtonOff);
+                    Raylib.DrawRectangleLinesEx(mb, 2f, Theme.PanelEdge);
                     UI.TextIn(mb, "PICK A CARD", 30, Theme.Muted);
                 }
             }
             else
             {
-                Raylib.DrawRectangleRounded(mb, 0.2f, 10, new Color(92, 24, 46, 255));
-                UI.TextIn(mb, "BOOM!", 42, Theme.Red);
+                Raylib.DrawRectangleRec(mb, Theme.Red);
+                UI.TextIn(mb, "BOOM!", 42, Color.White);
             }
 
             UI.TextCenter("SPACE: bet / cash out     R: random pick", mcx, 1018, 18, Theme.Muted);
         }
 
-        // -------------------------------------------------------------------- table
+        //table
         private static void DrawTable()
         {
             Rectangle t = Layout.Table;
-            Raylib.DrawRectangleRounded(t, 0.04f, 10, new Color(18, 15, 40, 255));
-            UI.RoundedOutline(t, 0.04f, 3f, Theme.PanelEdge);
+            Raylib.DrawRectangleRec(t, Theme.Panel);
+            Raylib.DrawRectangleLinesEx(t, 2f, Theme.PanelEdge);
 
             foreach (Card c in BoardManager.Cards) DrawCard(c);
         }
 
         private static void DrawCard(Card c)
         {
-            // Flip animation: the card narrows to a line (back side), then widens (front side).
+            //flip animation: the card narrows to a line (back side), then widens (front side).
             float sx = MathF.Abs(MathF.Cos(c.Flip * MathF.PI));
             float pop = 1f + 0.10f * MathF.Sin(c.Flip * MathF.PI);
 
@@ -215,7 +230,7 @@ namespace BINGO_MINUS.Mines
             float h = c.Bounds.Height * pop;
             Rectangle r = new Rectangle(cx - w / 2f, cy - h / 2f, w, h);
 
-            Raylib.DrawRectangleRounded(new Rectangle(r.X + 3, r.Y + 7.5f, r.Width, r.Height), 0.12f, 8, new Color(0, 0, 0, 80));
+            Raylib.DrawRectangleRec(new Rectangle(r.X + 2, r.Y + 4, r.Width, r.Height), new Color(0, 0, 0, 22));
 
             if (c.Flip < 0.5f) DrawCardBack(c, r);
             else DrawCardFace(c, r, sx, pop);
@@ -223,37 +238,23 @@ namespace BINGO_MINUS.Mines
 
         private static void DrawCardBack(Card c, Rectangle r)
         {
-            Texture2D t = AssetManager.CardBack;
-            if (t.Id != 0)
-            {
-                int v = (int)(225 + 30 * c.Hover);
-                Raylib.DrawTexturePro(t, new Rectangle(0, 0, t.Width, t.Height), r, Vector2.Zero, 0f, new Color(v, v, v, 255));
-            }
-            else
-            {
-                Raylib.DrawRectangleRounded(r, 0.12f, 8, new Color(24, 60, 52, 255));
-                UI.TextIn(r, "?", 60, Theme.Gold);
-            }
-
-            if (c.Hover > 0.01f) UI.RoundedOutline(r, 0.12f, 3f, Theme.Alpha(Theme.Cyan, c.Hover));
+            Color fill = c.Hover > 0.01f ? Theme.ButtonHover : Theme.Field;
+            Color border = c.Hover > 0.01f ? Theme.Accent : Theme.PanelEdge;
+            Raylib.DrawRectangleRec(r, fill);
+            Raylib.DrawRectangleLinesEx(r, 2f, border);
+            UI.TextIn(r, "?", 48, c.Hover > 0.01f ? Theme.Accent : Theme.Muted);
         }
 
         private static void DrawCardFace(Card c, Rectangle r, float sx, float pop)
         {
             bool bomb = c.ShownBomb;
-            float dim = c.IsRevealed ? 1f : 0.55f;   // cards shown at round end are dimmed
+            float dim = c.IsRevealed ? 1f : 0.55f;
 
-            Color fill = bomb ? new Color(56, 16, 32, 255) : new Color(14, 32, 52, 255);
-            Color edge = bomb ? Theme.Red : Theme.Cyan;
-            Raylib.DrawRectangleRounded(r, 0.12f, 8, fill);
+            Color fill = bomb ? new Color(254, 242, 242, 255) : new Color(236, 253, 245, 255);
+            Color edge = bomb ? Theme.Red : Theme.Green;
+            Raylib.DrawRectangleRec(r, fill);
 
             Vector2 center = new Vector2(r.X + r.Width / 2f, r.Y + r.Height / 2f);
-            if (sx > 0.5f)
-            {
-                for (int i = 0; i < 3; i++)
-                    Raylib.DrawCircleV(center, 54f - i * 13.5f, Theme.Alpha(edge, 0.10f * dim));
-            }
-
             Texture2D t = bomb ? AssetManager.Bomb : AssetManager.Gem;
             if (t.Id != 0)
             {
@@ -269,11 +270,11 @@ namespace BINGO_MINUS.Mines
                 UI.TextIn(r, bomb ? "BOMB" : "GEM", 24, Theme.Text);
             }
 
-            UI.RoundedOutline(r, 0.12f, 3.75f, Theme.Alpha(edge, dim));
-            if (!c.IsRevealed) Raylib.DrawRectangleRounded(r, 0.12f, 8, new Color(8, 6, 20, 110));
+            Raylib.DrawRectangleLinesEx(r, 2.5f, Theme.Alpha(edge, dim));
+            if (!c.IsRevealed) Raylib.DrawRectangleRec(r, new Color(245, 246, 248, 125));
         }
 
-        // ------------------------------------------------------------- right panel
+        //right panel
         private static void DrawRightPanel()
         {
             Rectangle p = Layout.RightPanel;
@@ -299,7 +300,7 @@ namespace BINGO_MINUS.Mines
             {
                 RoundResult rr = Stats.History[i];
                 if (i % 2 == 0)
-                    Raylib.DrawRectangleRounded(new Rectangle(x - 9, y - 3, 420, 42), 0.3f, 6, Theme.Alpha(Theme.Field, 0.7f));
+                    Raylib.DrawRectangleRec(new Rectangle(x - 9, y - 3, 420, 42), Theme.Alpha(Theme.Field, 0.9f));
 
                 bool won = rr.Payout > rr.Bet;
                 UI.Text($"${rr.Bet:F2}", x, y + 4.5f, 22.5f, Theme.Text);
@@ -314,8 +315,8 @@ namespace BINGO_MINUS.Mines
 
         private static void StatBox(Rectangle r, string label, string value, Color valueColor)
         {
-            Raylib.DrawRectangleRounded(r, 0.18f, 8, Theme.Field);
-            UI.RoundedOutline(r, 0.18f, 3f, Theme.FieldEdge);
+            Raylib.DrawRectangleRec(r, Theme.Field);
+            Raylib.DrawRectangleLinesEx(r, 2f, Theme.FieldEdge);
             UI.Text(label, r.X + 18, r.Y + 12, 18, Theme.Muted);
             UI.Text(value, r.X + 18, r.Y + 39, 27, valueColor);
         }

@@ -32,11 +32,11 @@ internal sealed class SlotsFX
     private readonly List<SlotParticle> _particles = new(500);
     private readonly Random _rand = new();
 
-    // Screen Shake (Trauma model)
+    //screen shake (trauma model)
     private float _trauma;
     public Vector2 ShakeOffset { get; private set; }
 
-    // Textures
+    //textures
     private Texture2D _texSparkle;
     private Texture2D _texCoin;
 
@@ -83,7 +83,7 @@ internal sealed class SlotsFX
     {
         AddTrauma(0.75f);
 
-        // Huge shockwave particles
+        //huge shockwave particles
         for (int i = 0; i < 70; i++)
         {
             float angle = (float)(_rand.NextDouble() * Math.PI * 2);
@@ -143,7 +143,7 @@ internal sealed class SlotsFX
 
     public void Update(float deltaTime)
     {
-        // Update screen shake
+        //update screen shake
         if (_trauma > 0f)
         {
             float shakePower = _trauma * _trauma * 27f;
@@ -158,7 +158,7 @@ internal sealed class SlotsFX
             ShakeOffset = Vector2.Zero;
         }
 
-        // Update particles
+        //update particles
         for (int i = _particles.Count - 1; i >= 0; i--)
         {
             var p = _particles[i];
@@ -172,7 +172,7 @@ internal sealed class SlotsFX
 
             p.Position += p.Velocity * deltaTime;
 
-            // Gravity
+            //gravity
             if (p.Type == FXType.Coin || p.Type == FXType.CandyShard)
             {
                 p.Velocity.Y += 1200f * deltaTime;
@@ -180,7 +180,7 @@ internal sealed class SlotsFX
             else
             {
                 p.Velocity.Y += 300f * deltaTime;
-                p.Velocity *= 0.95f; // drag
+                p.Velocity *= 0.95f; //drag
             }
 
             p.Rotation += p.AngularVelocity * deltaTime;
@@ -204,7 +204,7 @@ internal sealed class SlotsFX
             switch (p.Type)
             {
                 case FXType.CandyShard:
-                    // Draw diamond shard
+                    //draw diamond shard
                     Raylib.DrawRectanglePro(
                         new Rectangle(p.Position.X, p.Position.Y, 21 * p.Scale, 21 * p.Scale),
                         new Vector2(10.5f * p.Scale, 10.5f * p.Scale),

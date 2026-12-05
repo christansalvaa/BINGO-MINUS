@@ -1,8 +1,6 @@
 namespace BINGO_MINUS.Mines
 {
-    /// <summary>
-    /// Mines audio wrapper delegating to the global 13-SFX + 2-BGM CasinoSfx bank.
-    /// </summary>
+    //mines audio wrapper delegating to the global 13-sfx + 2-bgm casinosfx bank.
     public static class AudioManager
     {
         public static void Init() => CasinoSfx.InitGlobal();
@@ -11,7 +9,7 @@ namespace BINGO_MINUS.Mines
         public static void PlayLoadingMusic() => CasinoSfx.PlayBgm(Bgm.Game);
         public static void StopMusic() => CasinoSfx.PlayBgm(Bgm.Lobby);
         public static void PlayMenuMusicOnce() => CasinoSfx.PlayBgm(Bgm.Game);
-        public static void Update() { /* Global BGM updated in Program.cs */ }
+        public static void Update() { } //global bgm updated in program.cs
 
         public static void PlayFlip()    => CasinoSfx.PlayGlobal(Sfx.Card, 0.7f);
         public static void PlayDiamond() => CasinoSfx.PlayGlobal(Sfx.Win, 0.9f);

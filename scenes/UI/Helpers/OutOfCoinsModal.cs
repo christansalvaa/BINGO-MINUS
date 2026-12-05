@@ -1,5 +1,5 @@
-// Shared "OUT OF COINS" popup used across minigames.
-// Usage: call Update() while the popup is open and react to the result, then Draw() on top of the scene.
+//shared "out of coins" popup used across minigames.
+//usage: call update() while the popup is open and react to the result, then draw() on top of the scene.
 
 using Raylib_cs;
 
@@ -22,7 +22,7 @@ internal static class OutOfCoinsModal
 
     public static void LoadArt()
     {
-        // Kept for compatibility with existing minigame LoadArt() calls; uses shared UiButton 9-patch.
+        //kept for compatibility with existing minigame loadart() calls; uses shared uibutton 9-patch.
     }
 
     public static OutOfCoinsResult Update()

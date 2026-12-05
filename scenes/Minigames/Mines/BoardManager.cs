@@ -3,7 +3,7 @@ using Raylib_cs;
 
 namespace BINGO_MINUS.Mines
 {
-    /// <summary>The 5x5 board (this was "TileManager" in the memory game).</summary>
+    //the 5x5 board (this was "tilemanager" in the memory game).
     public static class BoardManager
     {
         public const int Columns = 5;
@@ -16,12 +16,12 @@ namespace BINGO_MINUS.Mines
         private const float FlipSeconds = 0.30f;
 
         public static readonly List<Card> Cards = new();
-        public static int MineCount = 3;   // mines in the CURRENT round
-        public static int GemsFound;       // safe cards picked this round
+        public static int MineCount = 3;   //mines in the current round
+        public static int GemsFound;       //safe cards picked this round
 
         private static readonly Random Rng = new();
 
-        /// <summary>Builds the 25 face-down cards, centred inside the table panel.</summary>
+        //builds the 25 face-down cards, centred inside the table panel.
         public static void Build()
         {
             Cards.Clear();
@@ -41,7 +41,7 @@ namespace BINGO_MINUS.Mines
             }
         }
 
-        /// <summary>Starts a round: Fisher-Yates shuffle (same idea as your memory game), first N are bombs.</summary>
+        //starts a round: fisher-yates shuffle (same idea as your memory game), first n are bombs.
         public static void NewRound(int mines)
         {
             MineCount = mines;
@@ -68,7 +68,7 @@ namespace BINGO_MINUS.Mines
             for (int i = 0; i < mines; i++) Cards[order[i]].IsBomb = true;
         }
 
-        /// <summary>Player picks a card. Returns true if it was a bomb.</summary>
+        //player picks a card. returns true if it was a bomb.
         public static bool Reveal(Card card)
         {
             card.IsRevealed = true;
@@ -80,7 +80,7 @@ namespace BINGO_MINUS.Mines
             return false;
         }
 
-        /// <summary>Flips every remaining card face up (dimmed), one after another.</summary>
+        //flips every remaining card face up (dimmed), one after another.
         public static void ExposeRest(float firstDelay, float stagger)
         {
             int n = 0;
@@ -120,10 +120,8 @@ namespace BINGO_MINUS.Mines
             }
         }
 
-        /// <summary>
-        /// Payout multiplier after N safe picks: 1 / (chance of surviving N picks),
-        /// minus a 1% house edge. Same formula as the first Mines version.
-        /// </summary>
+        //payout multiplier after n safe picks: 1 / (chance of surviving n picks),
+        //minus a 1% house edge. same formula as the first mines version.
         public static double Multiplier(int mines, int picks)
         {
             if (picks <= 0) return 1.00;

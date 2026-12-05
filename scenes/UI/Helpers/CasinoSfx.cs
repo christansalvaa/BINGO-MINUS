@@ -1,5 +1,5 @@
-// Shared audio bank for the entire BINGO-MINUS project.
-// Consolidates all game audio into 13 reusable SFX + 2 BGM .mp3 tracks in scenes/UI/assets/audio/.
+//shared audio bank for the entire bingo-minus project.
+//consolidates all game audio into 13 reusable sfx + 2 bgm .mp3 tracks in scenes/ui/assets/audio/.
 
 using Raylib_cs;
 
@@ -54,7 +54,7 @@ internal sealed class CasinoSfx
     {
         if (_globalLoaded || !Raylib.IsAudioDeviceReady()) return;
 
-        // 13 Shared SFX (.mp3 in scenes/UI/assets/audio/)
+        //13 shared sfx (.mp3 in scenes/ui/assets/audio/)
         LoadGlobalSfx(Sfx.Click, "sfx_click.mp3");
         LoadGlobalSfx(Sfx.Error, "sfx_error.mp3");
         LoadGlobalSfx(Sfx.Chip, "sfx_chip.mp3");
@@ -69,9 +69,9 @@ internal sealed class CasinoSfx
         LoadGlobalSfx(Sfx.Boom, "sfx_boom.mp3");
         LoadGlobalSfx(Sfx.EngineLoop, "sfx_engine_loop.mp3");
 
-        // 2 Shared BGM tracks (.mp3 in scenes/UI/assets/audio/)
-        LoadGlobalBgm(Bgm.Lobby, 0.45f, "bgm_lobby.mp3");
-        LoadGlobalBgm(Bgm.Game, 0.55f, "bgm_game.mp3");
+        //2 shared bgm tracks (.mp3 in scenes/ui/assets/audio/)
+        LoadGlobalBgm(Bgm.Lobby, 0.06f, "bgm_lobby.mp3");
+        LoadGlobalBgm(Bgm.Game, 0.08f, "bgm_game.mp3");
 
         _globalLoaded = true;
     }
@@ -182,11 +182,11 @@ internal sealed class CasinoSfx
         }
     }
 
-    // Instance wrappers kept for MainMenu, ColorGame, and Roulette compatibility
+    //instance wrappers kept for mainmenu, colorgame, and roulette compatibility
     public void Load() => InitGlobal();
     public void Play(Sfx id, float volume = 1f, float pitch = 1f) => PlayGlobal(id, volume, pitch);
     public void Stop(Sfx id) => StopGlobal(id);
-    public void Unload() { /* Lifetime managed globally in Program.cs */ }
+    public void Unload() { } //lifetime managed globally in program.cs
 
     public static Sound LoadSound(string relativePath)
     {

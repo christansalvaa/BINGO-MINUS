@@ -1,15 +1,15 @@
-// Betting-table geometry and mouse hit-testing for the roulette layout.
-//
-//        +----+---+---+---+-- ... --+---+---+------+
-//        |    | 3 | 6 | 9 |         |36 |2:1| row 0 (top)
-//        | 0  | 2 | 5 | 8 |         |35 |2:1| row 1
-//        |    | 1 | 4 | 7 |         |34 |2:1| row 2 (bottom)
-//        +----+---+---+---+-- ... --+---+---+
-//             |  1st 12   | 2nd 12  | 3rd 12 |
-//             | 1-18 | EVEN | RED | BLACK | ODD | 19-36 |
-//
-// Clicking the centre of a number = straight bet. Clicking near an edge/corner places the
-// matching inside bet (split, street, corner, six line, or a trio with the zero).
+//betting-table geometry and mouse hit-testing for the roulette layout.
+
+//+----+---+---+---+-- ... --+---+---+------+
+//|    | 3 | 6 | 9 |         |36 |2:1| row 0 (top)
+//| 0  | 2 | 5 | 8 |         |35 |2:1| row 1
+//|    | 1 | 4 | 7 |         |34 |2:1| row 2 (bottom)
+//+----+---+---+---+-- ... --+---+---+
+//|  1st 12   | 2nd 12  | 3rd 12 |
+//| 1-18 | even | red | black | odd | 19-36 |
+
+//clicking the centre of a number = straight bet. clicking near an edge/corner places the
+//matching inside bet (split, street, corner, six line, or a trio with the zero).
 
 using System.Numerics;
 using Raylib_cs;
@@ -27,14 +27,14 @@ internal static class RouletteTable
     public const float OutsideH = 69f;
     public const float NumX0 = X0 + ZeroW;
 
-    // How close to a cell border (in pixels) a click counts as an edge/corner bet.
+    //how close to a cell border (in pixels) a click counts as an edge/corner bet.
     private const float Edge = 16.5f;
 
     public static Rectangle ZeroRect => new(X0, Y0, ZeroW, CellH * 3);
 
     public static Rectangle TableBounds => new(X0, Y0, ZeroW + CellW * 12 + ColBetW, CellH * 3 + OutsideH * 2);
 
-    // col 0..11, row 0 (top) .. 2 (bottom)
+    //col 0..11, row 0 (top) .. 2 (bottom)
     public static int NumberAt(int col, int row) => 3 * col + 3 - row;
 
     public static Rectangle CellRect(int number)
@@ -58,14 +58,14 @@ internal static class RouletteTable
 
     public static Rectangle EvenMoneyRect(int index) => new(NumX0 + index * 2 * CellW, Y0 + 3 * CellH + OutsideH, 2 * CellW, OutsideH);
 
-    // Outside bets are fixed, so build them once. Order matches the index used by the Rect helpers.
+    //outside bets are fixed, so build them once. order matches the index used by the rect helpers.
     public static readonly (Rectangle Rect, RouletteBetSpot Spot)[] OutsideSpots = BuildOutsideSpots();
 
     private static (Rectangle, RouletteBetSpot)[] BuildOutsideSpots()
     {
         var list = new List<(Rectangle, RouletteBetSpot)>();
 
-        // Columns ("2 to 1"): top row = 3,6,9..., bottom row = 1,4,7...
+        //columns ("2 to 1"): top row = 3,6,9..., bottom row = 1,4,7...
         for (int row = 0; row < 3; row++)
         {
             int rowFromBottom = 2 - row;
@@ -122,7 +122,7 @@ internal static class RouletteTable
         float lx = p.X - X0;
         if (lx < ZeroW - Edge) return Straight(0);
 
-        // Right edge of the zero cell: split with the neighbouring number, or a trio at a row border.
+        //right edge of the zero cell: split with the neighbouring number, or a trio at a row border.
         float ly = p.Y - Y0;
         int row = Math.Clamp((int)(ly / CellH), 0, 2);
         float inRow = ly - row * CellH;
@@ -143,16 +143,16 @@ internal static class RouletteTable
 
         bool left = cx < Edge;
         bool right = cx > CellW - Edge;
-        bool top = cy < Edge && row > 0;      // nothing above the top row
-        bool bottom = cy > CellH - Edge;       // bottom row: street / six line
-        if (col == 11) right = false;          // the 2:1 column bet is its own cell
+        bool top = cy < Edge && row > 0;      //nothing above the top row
+        bool bottom = cy > CellH - Edge;       //bottom row: street / six line
+        if (col == 11) right = false;          //the 2:1 column bet is its own cell
 
         int number = NumberAt(col, row);
         float centerX = NumX0 + col * CellW + CellW / 2f;
         float centerY = Y0 + row * CellH + CellH / 2f;
         float tableBottom = Y0 + 3 * CellH;
 
-        // Bottom edge of the bottom row: street, or six line when also near a vertical border.
+        //bottom edge of the bottom row: street, or six line when also near a vertical border.
         if (bottom && row == 2)
         {
             if (left && col > 0) return SixLine(col - 1, col, tableBottom);
@@ -160,7 +160,7 @@ internal static class RouletteTable
             return Street(col, centerX, tableBottom);
         }
 
-        // Corners (inside the number grid, or with the zero when next to the zero cell).
+        //corners (inside the number grid, or with the zero when next to the zero cell).
         if ((left || right) && (top || bottom))
         {
             int col2 = left ? col - 1 : col + 1;
@@ -174,7 +174,7 @@ internal static class RouletteTable
             return new RouletteBetSpot($"CORNER {string.Join("-", corner.OrderBy(n => n))}", corner, new Vector2(borderX, borderY));
         }
 
-        // Single edges: splits.
+        //single edges: splits.
         if (left)
         {
             return col == 0
@@ -210,7 +210,7 @@ internal static class RouletteTable
         return new RouletteBetSpot($"LINE {numbers[0]}-{numbers[5]}", numbers, new Vector2(NumX0 + colB * CellW, anchorY));
     }
 
-    // Trio with zero: 0-1-2 (rows 1,2) or 0-2-3 (rows 0,1).
+    //trio with zero: 0-1-2 (rows 1,2) or 0-2-3 (rows 0,1).
     private static RouletteBetSpot ZeroTrio(int rowA, int rowB)
     {
         int[] numbers = [0, NumberAt(0, rowA), NumberAt(0, rowB)];

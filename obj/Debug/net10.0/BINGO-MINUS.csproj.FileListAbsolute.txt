@@ -303,9 +303,6 @@ E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\card_back.png
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\Fonts\Poppins-Bold.ttf
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\gem.png
-E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\loading.png
-E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\smoke.png
-E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Mines\assets\smoke_red.png
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\card_mines.png
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\ColorGame\assets\bg_colorgame.png
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\ColorGame\assets\btn_clear.png
@@ -723,3 +720,5 @@ E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\audio\sfx_pop
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\audio\sfx_shuffle.mp3
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\audio\sfx_spin.mp3
 E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\audio\sfx_win.mp3
+E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\Minigames\Crossy Road\Assets\player_sheet.png
+E:\_Github-Projects\BINGO-MINUS\bin\Debug\net10.0\scenes\UI\assets\explosion_sheet.png

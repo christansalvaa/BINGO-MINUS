@@ -39,11 +39,11 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private const float CellSize = 136f;
     private const float CellGap = 14f;
 
-    // Grid Coordinates (Centered inside 1210 x 945 Slots Window)
+    //grid coordinates (centered inside 1210 x 945 slots window)
     public const float GridStartX = 237f;
     public const float GridStartY = 242f;
 
-    // 2-Column Wireframe Layout Constants (1920 x 1080)
+    //2-column wireframe layout constants (1920 x 1080)
     private static readonly Rectangle SlotsWindowRect = new(75, 105, 1210, 945);
     private static readonly Rectangle SpinBtnRect = new(1405, 105, 350, 350);
     private static readonly Rectangle ControlCardRect = new(1315, 485, 530, 565);
@@ -59,7 +59,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private readonly Random _rand = new();
     private readonly SlotsFX _fx = new();
 
-    // Textures
+    //textures
     private readonly Dictionary<SlotSymbolType, Texture2D> _symbolTextures = [];
     private Texture2D _texBg;
     private Texture2D _texBtnSpin;
@@ -67,15 +67,15 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private Texture2D _texBannerMegaWin;
     private Texture2D _texBannerSensational;
 
-    // Grid Data
+    //grid data
     private readonly SlotCell[,] _grid = new SlotCell[Cols, Rows];
 
-    // Betting
+    //betting
     private static readonly decimal[] BetPresets = [1m, 2m, 5m, 10m, 20m, 50m, 100m, 250m, 500m];
-    private int _betIndex = 3; // Default 10m
+    private int _betIndex = 3; //default 10m
     private decimal CurrentBet => BetPresets[_betIndex];
 
-    // Game State
+    //game state
     private enum SlotsState
     {
         Idle,
@@ -90,19 +90,19 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private SlotsState _state = SlotsState.Idle;
     private float _stateTimer;
 
-    // Tumble & Wins
+    //tumble & wins
     private decimal _roundWin;
     private decimal _displayWin;
     private int _tumbleCombo = 1;
     private int _accumulatedBombMultiplier = 0;
     private readonly List<SlotCell> _activeBombs = [];
 
-    // Celebration
+    //celebration
     private string _winTierName = "";
     private Texture2D _winBanner;
     private float _celebrationTimer;
 
-    // Options
+    //options
     private bool _turboMode = false;
     private bool _autoSpin = false;
     private float _autoSpinDelay;
@@ -220,11 +220,11 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         if (!isTumble)
         {
-            // Initial Spin: Moderate Clustered Reel Weighting (Realistic Casino Hit Rate ~20-24%)
-            // Favored Symbol A has 16.0% chance (160)
-            // Favored Symbol B has 13.5% chance (135)
-            // Scatter has 1.5% chance (15)
-            // The remaining 7 regular candies share the remaining 690 (~98-99 each)
+            //initial spin: moderate clustered reel weighting (realistic casino hit rate ~20-24%)
+            //favored symbol a has 16.0% chance (160)
+            //favored symbol b has 13.5% chance (135)
+            //scatter has 1.5% chance (15)
+            //the remaining 7 regular candies share the remaining 690 (~98-99 each)
             if (roll < 160) return _favoredSymbolA;
             if (roll < 295) return _favoredSymbolB;
             if (roll < 310) return SlotSymbolType.Scatter;
@@ -245,11 +245,11 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
         else
         {
-            // Cascades / Tumbles:
-            // Multiplier Bombs unlock on Cascade 2+ (combo >= 2):
-            // Combo 2: 2.5% (25 / 1000) per tumbling cell
-            // Combo 3: 4.5% (45 / 1000) per tumbling cell
-            // Combo 4+: 7.5% (75 / 1000) per tumbling cell
+            //cascades / tumbles:
+            //multiplier bombs unlock on cascade 2+ (combo >= 2):
+            //combo 2: 2.5% (25 / 1000) per tumbling cell
+            //combo 3: 4.5% (45 / 1000) per tumbling cell
+            //combo 4+: 7.5% (75 / 1000) per tumbling cell
             int bombChance = combo < 2 ? 0 : Math.Min(75, 25 + (combo - 2) * 20);
             if (roll < bombChance)
             {
@@ -259,7 +259,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             int remainingRoll = roll - bombChance;
             int totalPool = 1000 - bombChance;
 
-            // In tumbles, distribute cleanly across all candies with 1% scatter
+            //in tumbles, distribute cleanly across all candies with 1% scatter
             int scatterPool = (int)(totalPool * 0.01f);
             if (remainingRoll < scatterPool) return SlotSymbolType.Scatter;
 
@@ -315,14 +315,14 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         _fx.Update(deltaTime);
 
-        // Win rolling number lerp
+        //win rolling number lerp
         if (_displayWin < _roundWin)
         {
             decimal step = Math.Max(0.5m, (_roundWin - _displayWin) * (decimal)(deltaTime * 8f));
             _displayWin = Math.Min(_roundWin, _displayWin + step);
         }
 
-        // Global UI Toggles (Can be clicked at ANY time, even while spinning/tumbling!)
+        //global ui toggles (can be clicked at any time, even while spinning/tumbling!)
         if (UiImageButton.WasClicked(TurboBtnRect))
         {
             _turboMode = !_turboMode;
@@ -340,12 +340,12 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
         else if (_autoSpin && UiImageButton.WasClicked(SpinBtnRect))
         {
-            // Clicking STOP while Auto is running immediately stops Auto!
+            //clicking stop while auto is running immediately stops auto!
             _autoSpin = false;
             PlaySnd(Sfx.Click, 0.65f);
         }
 
-        // State Machine
+        //state machine
         switch (_state)
         {
             case SlotsState.Idle:
@@ -374,7 +374,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     private void UpdateIdle(float deltaTime)
     {
-        // Auto-spin delay check
+        //auto-spin delay check
         if (_autoSpin)
         {
             _autoSpinDelay += deltaTime;
@@ -385,13 +385,13 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Manual Spin Button (when auto is not active)
+        //manual spin button (when auto is not active)
         if (!_autoSpin && (UiImageButton.WasClicked(SpinBtnRect) || Raylib.IsKeyPressed(KeyboardKey.Space)))
         {
             TryTriggerSpin();
         }
 
-        // Bet Minus
+        //bet minus
         if (UiImageButton.WasClicked(BetMinusRect))
         {
             if (_betIndex > 0)
@@ -401,7 +401,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Bet Plus
+        //bet plus
         if (UiImageButton.WasClicked(BetPlusRect))
         {
             if (_betIndex < BetPresets.Length - 1)
@@ -411,7 +411,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // Quick Bet Presets
+        //quick bet presets
         for (int i = 0; i < BetPresets.Length; i++)
         {
             if (UiImageButton.WasClicked(GetBetPresetRect(i)))
@@ -432,7 +432,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             return;
         }
 
-        // Begin Spin
+        //begin spin
         PickFavoredSymbols();
         _roundWin = 0m;
         _displayWin = 0m;
@@ -440,7 +440,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         _accumulatedBombMultiplier = 0;
         _activeBombs.Clear();
 
-        // Launch drop animation
+        //launch drop animation
         float dropSpeed = _turboMode ? 2800f : 1600f;
         for (int c = 0; c < Cols; c++)
         {
@@ -473,11 +473,11 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     private int GetRandomBombMultiplier()
     {
         int roll = _rand.Next(100);
-        if (roll < 60) return 2;   // 60% -> 2x
-        if (roll < 85) return 3;   // 25% -> 3x
-        if (roll < 95) return 5;   // 10% -> 5x
-        if (roll < 99) return 10;  //  4% -> 10x
-        return 25;                 //  1% -> 25x Jackpot Bomb!
+        if (roll < 60) return 2;   //60% -> 2x
+        if (roll < 85) return 3;   //25% -> 3x
+        if (roll < 95) return 5;   //10% -> 5x
+        if (roll < 99) return 10;  //4% -> 10x
+        return 25;                 //1% -> 25x jackpot bomb!
     }
 
     private void UpdateDropping(float deltaTime)
@@ -496,7 +496,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                     if (cell.Y >= cell.TargetY)
                     {
                         cell.Y = cell.TargetY;
-                        // Landing bounce shake
+                        //landing bounce shake
                         if (r == Rows - 1) _fx.AddTrauma(0.06f);
                     }
                     else
@@ -516,7 +516,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     private void UpdateEvaluating()
     {
-        // 1. Count symbols across all 30 cells (excluding Scatter and Bomb)
+        //1. count symbols across all 30 cells (excluding scatter and bomb)
         Dictionary<SlotSymbolType, int> counts = [];
         for (int c = 0; c < Cols; c++)
         {
@@ -528,7 +528,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                 if (!counts.ContainsKey(cell.Symbol)) counts[cell.Symbol] = 0;
                 counts[cell.Symbol]++;
 
-                // Track bombs
+                //track bombs
                 if (cell.Symbol == SlotSymbolType.Bomb && !_activeBombs.Contains(cell))
                 {
                     _activeBombs.Add(cell);
@@ -536,7 +536,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // 2. Check cluster wins (8+ of any regular symbol)
+        //2. check cluster wins (8+ of any regular symbol)
         bool hasWin = false;
         decimal cascadeWin = 0m;
 
@@ -546,7 +546,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
             if (sym == SlotSymbolType.Scatter)
             {
-                // 4+ Scatters pay balanced casino bonus
+                //4+ scatters pay balanced casino bonus
                 if (count >= 4)
                 {
                     hasWin = true;
@@ -576,7 +576,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         }
         else
         {
-            // No more cluster wins
+            //no more cluster wins
             if (_activeBombs.Count > 0 && _roundWin > 0)
             {
                 _stateTimer = 0.5f;
@@ -605,10 +605,10 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     private decimal GetSymbolPayout(SlotSymbolType sym, int count)
     {
-        // Balanced Casino Paytable (Authentic Sweet Bonanza RTP ~96%):
-        // 8-9 matching symbols provide teaser / partial return (0.5x to 8x)
-        // 10-11 steps up to solid payout (1.2x to 16x)
-        // 12+ awards strong jackpot tier base payouts (2.5x to 60x)!
+        //balanced casino paytable (authentic sweet bonanza rtp ~96%):
+        //8-9 matching symbols provide teaser / partial return (0.5x to 8x)
+        //10-11 steps up to solid payout (1.2x to 16x)
+        //12+ awards strong jackpot tier base payouts (2.5x to 60x)!
         (decimal p8, decimal p10, decimal p12) = sym switch
         {
             SlotSymbolType.Yellow => (0.50m, 1.20m, 2.50m),
@@ -632,7 +632,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     {
         _stateTimer -= deltaTime;
 
-        // Animate exploding scale/pulse
+        //animate exploding scale/pulse
         for (int c = 0; c < Cols; c++)
         {
             for (int r = 0; r < Rows; r++)
@@ -647,7 +647,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         if (_stateTimer <= 0f)
         {
-            // Shatter winning symbols into explosion particles!
+            //shatter winning symbols into explosion particles!
             for (int c = 0; c < Cols; c++)
             {
                 for (int r = 0; r < Rows; r++)
@@ -675,7 +675,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     {
         float fallSpeed = _turboMode ? 2600f : 1400f;
 
-        // For each column, collapse existing symbols down
+        //for each column, collapse existing symbols down
         for (int c = 0; c < Cols; c++)
         {
             int writeRow = Rows - 1;
@@ -694,7 +694,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                 }
             }
 
-            // Fill empty slots from top
+            //fill empty slots from top
             int spawnIndex = 1;
             for (int r = writeRow; r >= 0; r--)
             {
@@ -763,11 +763,11 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         {
             PlaySnd(Sfx.Boom, 0.95f);
 
-            // Detonate active bombs!
+            //detonate active bombs!
             int totalBombMult = 0;
             foreach (var bomb in _activeBombs)
             {
-                float cellX = bomb.TargetY; // placeholder
+                float cellX = bomb.TargetY; //placeholder
                 for (int c = 0; c < Cols; c++)
                 {
                     for (int r = 0; r < Rows; r++)
@@ -798,7 +798,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         {
             _currency.Add(_roundWin);
 
-            // Win celebration check
+            //win celebration check
             if (_roundWin >= CurrentBet * 10m)
             {
                 PlaySnd(Sfx.BigWin, 0.95f);
@@ -837,7 +837,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
     {
         _celebrationTimer -= deltaTime;
 
-        // Fountain coins
+        //fountain coins
         _fx.SpawnCoinFountain(5);
 
         if (_celebrationTimer <= 0f || Raylib.IsMouseButtonPressed(MouseButton.Left))
@@ -848,48 +848,32 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     public void Draw()
     {
-        if (_texBg.Id != 0)
-        {
-            NPatchInfo bgPatch = new()
-            {
-                Source = new Rectangle(0, 0, _texBg.Width, _texBg.Height),
-                Left = 12,
-                Top = 12,
-                Right = 12,
-                Bottom = 12,
-                Layout = NPatchLayout.NinePatch
-            };
-            Raylib.DrawTextureNPatch(_texBg, bgPatch, new Rectangle(0, 0, GameCanvas.Width, GameCanvas.Height), Vector2.Zero, 0f, Color.White);
-        }
-        else
-        {
-            Raylib.ClearBackground(new Color(236, 238, 242, 255));
-        }
+        Raylib.ClearBackground(new Color(236, 238, 242, 255));
 
-        // Screen Shake offset
+        //screen shake offset
         Vector2 shake = _fx.ShakeOffset;
 
-        // 1. Casino Header
+        //1. casino header
         if (BingoPlusHeader.Draw("CANDY BONANZA SLOTS", _currency, allowEscape: !_showOutOfCoinsModal))
         {
             IsFinished = true;
         }
 
-        // 2. Left Column: Full-Height Slots Window Card
+        //2. left column: full-height slots window card
         Rectangle cabinetRect = new(SlotsWindowRect.X + shake.X, SlotsWindowRect.Y + shake.Y, SlotsWindowRect.Width, SlotsWindowRect.Height);
         Raylib.DrawRectangleRec(cabinetRect, Color.White);
         Raylib.DrawRectangleLinesEx(cabinetRect, 2f, new Color(210, 214, 220, 255));
 
         DrawSlotsStatusStrip(shake);
 
-        // Subtle vertical reel separators
+        //subtle vertical reel separators
         for (int c = 1; c < Cols; c++)
         {
             float lineX = GridStartX + c * (CellSize + CellGap) - CellGap / 2f + shake.X;
             Raylib.DrawLine((int)lineX, (int)(GridStartY + shake.Y), (int)lineX, (int)(GridStartY + Rows * (CellSize + CellGap) - CellGap + shake.Y), new Color(228, 232, 238, 255));
         }
 
-        // 3. Draw 6x5 Grid Symbols
+        //3. draw 6x5 grid symbols
         Color orangeAccent = new(220, 102, 38, 255);
         for (int c = 0; c < Cols; c++)
         {
@@ -898,7 +882,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
                 var cell = _grid[c, r];
                 if (cell.IsEmpty) continue;
 
-                // Cull if above visible window
+                //cull if above visible window
                 if (cell.Y + CellSize < GridStartY - 30) continue;
 
                 float drawX = GridStartX + c * (CellSize + CellGap) + shake.X;
@@ -929,19 +913,19 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             }
         }
 
-        // 4. Right Column: Big Spin Button + Turbo, Auto & Adjust Bet Size
+        //4. right column: big spin button + turbo, auto & adjust bet size
         DrawRightColumnControls();
 
-        // 5. Particles & Explosions
+        //5. particles & explosions
         _fx.Draw();
 
-        // 6. Win Celebration Modal Banner
+        //6. win celebration modal banner
         if (_state == SlotsState.WinCelebration)
         {
             DrawCelebrationPopup();
         }
 
-        // 7. Out of Coins Modal Popup
+        //7. out of coins modal popup
         if (_showOutOfCoinsModal)
         {
             OutOfCoinsModal.Draw(CurrentBet, _currency.Balance, "spin");
@@ -963,7 +947,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
         float y = SlotsWindowRect.Y + 22 + shake.Y;
 
-        // 1. Multiplier Vault Box
+        //1. multiplier vault box
         Rectangle vaultRect = new(SlotsWindowRect.X + 28 + shake.X, y, 360, 82);
         Raylib.DrawRectangleRec(vaultRect, collectedMult > 0 ? new Color(255, 243, 235, 255) : pillBg);
         Raylib.DrawRectangleLinesEx(vaultRect, 2f, collectedMult > 0 ? orangeAccent : borderCol);
@@ -979,7 +963,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         string vaultVal = collectedMult > 0 ? $"{collectedMult}x BOOST" : "EMPTY (CASCADE 2+)";
         UiFont.DrawText(vaultVal, vaultRect.X + 86, vaultRect.Y + 38, 22, collectedMult > 0 ? orangeAccent : new Color(80, 88, 100, 255), isBold: true);
 
-        // 2. Center Round Win Box
+        //2. center round win box
         Rectangle winRect = new(SlotsWindowRect.X + 410 + shake.X, y, 390, 82);
         Raylib.DrawRectangleRec(winRect, pillBg);
         Raylib.DrawRectangleLinesEx(winRect, 2f, _displayWin > 0 ? orangeAccent : borderCol);
@@ -987,7 +971,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
         Color winCol = _displayWin > 0 ? new Color(22, 163, 74, 255) : new Color(90, 98, 110, 255);
         UiFont.DrawCenteredInRect($"{_displayWin:N2} COINS", new Rectangle(winRect.X, winRect.Y + 34, winRect.Width, 38), 28, winCol, isBold: true);
 
-        // 3. Cascade Streak Box
+        //3. cascade streak box
         Rectangle streakRect = new(SlotsWindowRect.X + 822 + shake.X, y, 360, 82);
         Raylib.DrawRectangleRec(streakRect, pillBg);
         Raylib.DrawRectangleLinesEx(streakRect, 2f, _tumbleCombo > 1 ? new Color(22, 163, 74, 255) : borderCol);
@@ -1025,7 +1009,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     private void DrawRightColumnControls()
     {
-        // 1. Top-Right: Big Spin Button (Centered square 350 x 350 px canvas size)
+        //1. top-right: big spin button (centered square 350 x 350 px canvas size)
         bool canClickSpin = _autoSpin || _state == SlotsState.Idle;
         bool spinHovered = canClickSpin && UiImageButton.IsHovered(SpinBtnRect);
         Rectangle drawSpin = spinHovered
@@ -1062,7 +1046,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             UiFont.DrawCenteredInRect("SPINNING...", drawSpin, 36, Color.White, isBold: true);
         }
 
-        // 2. Bottom-Right Card: Turbo, Auto & Adjust Bet Size
+        //2. bottom-right card: turbo, auto & adjust bet size
         Color labelColor = new(95, 103, 115, 255);
         Color orangeAccent = new(220, 102, 38, 255);
         Color pillBg = new(245, 247, 250, 255);
@@ -1094,10 +1078,10 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
 
     private void DrawCelebrationPopup()
     {
-        // Dark backdrop overlay
+        //dark backdrop overlay
         Raylib.DrawRectangle(0, 0, GameCanvas.Width, GameCanvas.Height, new Color(0, 0, 0, 180));
 
-        // Draw Win Banner
+        //draw win banner
         if (_winBanner.Id != 0)
         {
             float bannerW = 810;
@@ -1111,7 +1095,7 @@ public sealed class SlotsMinigame : IMinigame, IDepositRequester
             UiFont.DrawCenteredText(_winTierName, 270, 78, Color.Gold, isBold: true);
         }
 
-        // Win Amount
+        //win amount
         string winAmountStr = $"{_roundWin:N2} COINS!";
         UiFont.DrawCenteredText(winAmountStr, 525, 72, Color.Gold, isBold: true);
         UiFont.DrawCenteredText("CLICK ANYWHERE TO CONTINUE", 645, 24, Color.LightGray, isBold: false);

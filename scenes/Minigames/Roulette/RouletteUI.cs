@@ -1,8 +1,8 @@
-// All Roulette drawing + button/chip layout.
-//
-// ARTWORK: every visual below can be replaced by a PNG in scenes/Minigames/Roulette/assets/ (see ASSETS.md for
-// names and sizes). If a file is missing, the same visual is drawn with Raylib shapes instead, so assets can be
-// added one at a time. Dynamic things (chip amounts, labels, highlights, the ball path) are always drawn by code.
+//all roulette drawing + button/chip layout.
+
+//artwork: every visual below can be replaced by a png in scenes/minigames/roulette/assets/ (see assets.md for
+//names and sizes). if a file is missing, the same visual is drawn with raylib shapes instead, so assets can be
+//added one at a time. dynamic things (chip amounts, labels, highlights, the ball path) are always drawn by code.
 
 using System.Numerics;
 using Raylib_cs;
@@ -11,7 +11,7 @@ namespace BINGO_MINUS;
 
 internal static class RouletteUI
 {
-    // --- Layout ---------------------------------------------------------------------------
+    //layout
     public static readonly Vector2 WheelCenter = new(338f, 357f);
 
     private const float ChipCenterY = 758f;
@@ -34,7 +34,7 @@ internal static class RouletteUI
         return new Rectangle(c.X - ChipRadius, c.Y - ChipRadius, ChipRadius * 2, ChipRadius * 2);
     }
 
-    // Wheel ring radii (pixels, for a 450x450 wheel)
+    //wheel ring radii (pixels, for a 450x450 wheel)
     private const float RimR = 225f;
     private const float PocketOuterR = 189f;
     private const float PocketInnerR = 138f;
@@ -44,19 +44,22 @@ internal static class RouletteUI
     private const float BallDrawSize = 24f;
 
     private static readonly Color Felt = new(12, 92, 56, 255);
-    private static readonly Color PanelBg = new(14, 22, 36, 235);
+    private static readonly Color PanelBg = new(248, 249, 251, 255);
+    private static readonly Color CardBg = Color.White;
+    private static readonly Color BorderColor = new(210, 214, 220, 255);
+    private static readonly Color BurntOrange = new(220, 102, 38, 255);
+    private static readonly Color TextDark = new(30, 35, 45, 255);
+    private static readonly Color TextMuted = new(115, 122, 135, 255);
 
-    // --- Optional artwork -----------------------------------------------------------------
+    //optional artwork
     private const string ArtDir = "scenes/Minigames/Roulette/assets/";
 
     private static Texture2D _texBg, _texWheelRim, _texWheelDisc, _texBall, _texBoard, _texWinFrame;
     private static Texture2D _texPocketRed, _texPocketBlack, _texPocketGreen;
-    private static Texture2D _texPanelInfo, _texPanelHistory, _texPanelPayouts;
-    private static Texture2D _texBtnUndo, _texBtnClear, _texBtnRebet, _texBtnSpin;
 
     public static void LoadArt()
     {
-        _texBg = CasinoArt.Load(ArtDir + "bg_roulette.png");
+        _texBg = CasinoArt.Load("scenes/UI/assets/bg_resizable.png");
         _texWheelRim = CasinoArt.Load(ArtDir + "wheel_rim.png");
         _texWheelDisc = CasinoArt.Load(ArtDir + "wheel_disc.png");
         _texBall = CasinoArt.Load(ArtDir + "ball.png");
@@ -65,13 +68,6 @@ internal static class RouletteUI
         _texPocketRed = CasinoArt.Load(ArtDir + "pocket_red.png");
         _texPocketBlack = CasinoArt.Load(ArtDir + "pocket_black.png");
         _texPocketGreen = CasinoArt.Load(ArtDir + "pocket_green.png");
-        _texPanelInfo = CasinoArt.Load(ArtDir + "panel_info.png");
-        _texPanelHistory = CasinoArt.Load(ArtDir + "panel_history.png");
-        _texPanelPayouts = CasinoArt.Load(ArtDir + "panel_payouts.png");
-        _texBtnUndo = CasinoArt.Load(ArtDir + "btn_undo.png");
-        _texBtnClear = CasinoArt.Load(ArtDir + "btn_clear.png");
-        _texBtnRebet = CasinoArt.Load(ArtDir + "btn_rebet.png");
-        _texBtnSpin = CasinoArt.Load(ArtDir + "btn_spin.png");
 
         CasinoChips.LoadTextures();
         OutOfCoinsModal.LoadArt();
@@ -84,7 +80,7 @@ internal static class RouletteUI
         _ => new Color(22, 22, 28, 255)
     };
 
-    // Round coloured disc behind a number (result badge, history). Number text is drawn by the caller.
+    //round coloured disc behind a number (result badge, history). number text is drawn by the caller.
     private static void DrawPocketDisc(Vector2 center, float radius, int number)
     {
         Texture2D tex = RouletteRules.ColorOf(number) switch
@@ -98,26 +94,25 @@ internal static class RouletteUI
         else Raylib.DrawCircleV(center, radius, PocketColor(number));
     }
 
-    // --- Background -----------------------------------------------------------------------
+    //background
     public static void DrawBackground()
     {
-        if (CasinoArt.Has(_texBg))
-        {
-            CasinoArt.Draw(_texBg, new Rectangle(0, 0, GameCanvas.Width, GameCanvas.Height));
-            return;
-        }
+        CasinoArt.DrawBgNinePatch(_texBg);
 
-        Raylib.DrawRectangleGradientV(0, 0, GameCanvas.Width, GameCanvas.Height, new Color(10, 46, 32, 255), new Color(5, 20, 16, 255));
+        //main white container card
+        Rectangle mainCard = new(48, 108, 1824, 942);
+        Raylib.DrawRectangleRec(mainCard, CardBg);
+        Raylib.DrawRectangleLinesEx(mainCard, 2f, BorderColor);
     }
 
-    // --- Wheel ----------------------------------------------------------------------------
-    // wheelAngle / ballAngle are in degrees (0 = 3 o'clock, increasing clockwise on screen).
+    //wheel
+    //wheelangle / ballangle are in degrees (0 = 3 o'clock, increasing clockwise on screen).
     public static void DrawWheel(float wheelAngle, float ballAngle, float ballRadius, bool showBall)
     {
         Vector2 c = WheelCenter;
         float step = 360f / RouletteRules.PocketCount;
 
-        // Static rim + ball track
+        //static rim + ball track
         if (CasinoArt.Has(_texWheelRim))
         {
             CasinoArt.DrawCentered(_texWheelRim, c, RimR * 2f);
@@ -130,7 +125,7 @@ internal static class RouletteUI
             Raylib.DrawCircleV(c, RimR - 18f, new Color(28, 18, 12, 255));
         }
 
-        // Rotating disc: pockets, spokes, hub
+        //rotating disc: pockets, spokes, hub
         if (CasinoArt.Has(_texWheelDisc))
         {
             CasinoArt.DrawCentered(_texWheelDisc, c, RimR * 2f, wheelAngle);
@@ -176,7 +171,7 @@ internal static class RouletteUI
             }
         }
 
-        // Ball
+        //ball
         if (showBall)
         {
             float a = ballAngle * MathF.PI / 180f;
@@ -194,7 +189,7 @@ internal static class RouletteUI
         }
     }
 
-    // --- Table ----------------------------------------------------------------------------
+    //table
     public static void DrawTable(RouletteBetBook book, RouletteBetSpot? hover, int? winningNumber)
     {
         Rectangle bounds = RouletteTable.TableBounds;
@@ -202,7 +197,7 @@ internal static class RouletteUI
 
         if (CasinoArt.Has(_texBoard))
         {
-            // The whole board (frame, felt, cells, numbers, labels) comes from the texture.
+            //the whole board (frame, felt, cells, numbers, labels) comes from the texture.
             CasinoArt.Draw(_texBoard, frame);
         }
         else
@@ -210,7 +205,7 @@ internal static class RouletteUI
             DrawTableFallback(bounds, frame);
         }
 
-        // Hover highlight (shows every number the clicked bet would cover)
+        //hover highlight (shows every number the clicked bet would cover)
         if (hover != null)
         {
             foreach (int n in hover.Numbers)
@@ -229,7 +224,7 @@ internal static class RouletteUI
             Raylib.DrawRing(hover.Anchor, 19.5f, 24f, 0f, 360f, 24, Color.Gold);
         }
 
-        // Winning number marker
+        //winning number marker
         if (winningNumber is int win)
         {
             float pulse = 0.5f + 0.5f * MathF.Sin((float)Raylib.GetTime() * 7f);
@@ -245,7 +240,7 @@ internal static class RouletteUI
             }
         }
 
-        // Chips already on the table
+        //chips already on the table
         foreach (RouletteBet bet in book.Bets)
         {
             bool won = winningNumber is int w && bet.Spot.Covers(w);
@@ -296,15 +291,16 @@ internal static class RouletteUI
         }
     }
 
-    // --- History strip --------------------------------------------------------------------
+    //history strip
     public static void DrawHistory(IReadOnlyList<int> history)
     {
-        CasinoArt.DrawPanel(_texPanelHistory, HistoryPanel, PanelBg, new Color(255, 255, 255, 25));
-        UiFont.DrawText("HISTORY", 612, 615, 19.5f, Color.LightGray, isBold: true);
+        Raylib.DrawRectangleRec(HistoryPanel, PanelBg);
+        Raylib.DrawRectangleLinesEx(HistoryPanel, 1.5f, BorderColor);
+        UiFont.DrawText("HISTORY", 612, 615, 19.5f, TextMuted, isBold: true);
 
         if (history.Count == 0)
         {
-            UiFont.DrawText("No spins yet", 750, 616.5f, 19.5f, new Color(150, 160, 180, 255));
+            UiFont.DrawText("No spins yet", 750, 616.5f, 19.5f, TextMuted);
             return;
         }
 
@@ -312,15 +308,15 @@ internal static class RouletteUI
         {
             Vector2 center = new(768f + i * 54f, 627f);
             DrawPocketDisc(center, 21f, history[i]);
-            Raylib.DrawRing(center, 21f, 23.25f, 0f, 360f, 24, i == 0 ? Color.Gold : new Color(255, 255, 255, 90));
+            Raylib.DrawRing(center, 21f, 23.25f, 0f, 360f, 24, i == 0 ? BurntOrange : BorderColor);
             UiFont.DrawCenteredInRect(history[i].ToString(), new Rectangle(center.X - 21, center.Y - 15, 42, 30), 18, Color.White, isBold: true, spacing: 0f);
         }
     }
 
-    // --- Chip rack ------------------------------------------------------------------------
+    //chip rack
     public static void DrawChipRack(int selectedIndex, bool enabled)
     {
-        UiFont.DrawText("SELECT CHIP", 593, 672, 19.5f, Color.LightGray, isBold: true);
+        UiFont.DrawText("SELECT CHIP", 593, 672, 19.5f, TextMuted, isBold: true);
 
         for (int i = 0; i < CasinoChips.Values.Length; i++)
         {
@@ -332,59 +328,82 @@ internal static class RouletteUI
         }
     }
 
-    // --- Buttons --------------------------------------------------------------------------
+    //buttons
     public static void DrawButtons(bool canEdit, bool canSpin, string spinLabel)
     {
-        Color idle = new(51, 65, 85, 255);
-        Color off = new(40, 44, 54, 255);
+        DrawSecondaryBtn(BtnUndo, "UNDO", canEdit);
+        DrawSecondaryBtn(BtnClear, "CLEAR", canEdit);
+        DrawSecondaryBtn(BtnRebet, "REBET", canEdit);
 
-        CasinoArt.DrawButton(_texBtnUndo, BtnUndo, "UNDO", canEdit, canEdit ? idle : off);
-        CasinoArt.DrawButton(_texBtnClear, BtnClear, "CLEAR", canEdit, canEdit ? idle : off);
-        CasinoArt.DrawButton(_texBtnRebet, BtnRebet, "REBET", canEdit, canEdit ? new Color(30, 90, 150, 255) : off);
-        CasinoArt.DrawButton(_texBtnSpin, BtnSpin, spinLabel, canSpin, canSpin ? new Color(35, 103, 83, 255) : off);
+        if (canSpin)
+        {
+            bool hov = UiImageButton.IsHovered(BtnSpin);
+            Rectangle drawSpin = hov
+                ? new Rectangle(BtnSpin.X - 3f, BtnSpin.Y - 4f, BtnSpin.Width + 6f, BtnSpin.Height + 8f)
+                : BtnSpin;
+            UiButton.DrawNinePatch(drawSpin, hov ? new Color(210, 210, 210, 255) : Color.White);
+            UiFont.DrawCenteredInRect(spinLabel, drawSpin, 30, Color.White, isBold: true);
+        }
+        else
+        {
+            Raylib.DrawRectangleRec(BtnSpin, new Color(235, 237, 240, 255));
+            Raylib.DrawRectangleLinesEx(BtnSpin, 2f, BorderColor);
+            UiFont.DrawCenteredInRect(spinLabel, BtnSpin, 30, TextMuted, isBold: true);
+        }
     }
 
-    // --- Info panel under the wheel -------------------------------------------------------
+    private static void DrawSecondaryBtn(Rectangle rect, string label, bool enabled)
+    {
+        bool hov = enabled && UiImageButton.IsHovered(rect);
+        Raylib.DrawRectangleRec(rect, !enabled ? new Color(235, 237, 240, 255) : hov ? new Color(255, 245, 238, 255) : CardBg);
+        Raylib.DrawRectangleLinesEx(rect, 2f, !enabled ? new Color(225, 228, 234, 255) : hov ? BurntOrange : BorderColor);
+        UiFont.DrawCenteredInRect(label, rect, 22, !enabled ? TextMuted : hov ? BurntOrange : TextDark, isBold: true);
+    }
+
+    //info panel under the wheel
     public static void DrawInfoPanel(decimal totalBet, decimal lastWin, int? lastNumber, string message, Color messageColor)
     {
-        CasinoArt.DrawPanel(_texPanelInfo, InfoPanel, PanelBg, new Color(255, 180, 0, 90));
+        Raylib.DrawRectangleRec(InfoPanel, PanelBg);
+        Raylib.DrawRectangleLinesEx(InfoPanel, 1.5f, BorderColor);
 
-        UiFont.DrawText("WINNING NUMBER", 120, 630, 18, Color.LightGray, isBold: true);
+        UiFont.DrawText("WINNING NUMBER", 120, 630, 18, TextMuted, isBold: true);
         Vector2 badge = new(202.5f, 729f);
         if (lastNumber is int n)
         {
             DrawPocketDisc(badge, 60f, n);
-            Raylib.DrawRing(badge, 60f, 64.5f, 0f, 360f, 36, Color.Gold);
+            Raylib.DrawRing(badge, 60f, 64.5f, 0f, 360f, 36, BurntOrange);
             UiFont.DrawCenteredInRect(n.ToString(), new Rectangle(badge.X - 60, badge.Y - 42, 120, 84), 57, Color.White, isBold: true);
         }
         else
         {
-            Raylib.DrawCircleV(badge, 60f, new Color(30, 38, 56, 255));
-            Raylib.DrawRing(badge, 60f, 63f, 0f, 360f, 36, new Color(255, 255, 255, 60));
-            UiFont.DrawCenteredInRect("--", new Rectangle(badge.X - 60, badge.Y - 42, 120, 84), 48, Color.Gray, isBold: true);
+            Raylib.DrawCircleV(badge, 60f, new Color(235, 237, 240, 255));
+            Raylib.DrawRing(badge, 60f, 63f, 0f, 360f, 36, BorderColor);
+            UiFont.DrawCenteredInRect("--", new Rectangle(badge.X - 60, badge.Y - 42, 120, 84), 48, TextMuted, isBold: true);
         }
 
-        UiFont.DrawText("TOTAL BET", 315, 660, 16.5f, Color.LightGray, isBold: true);
-        UiFont.DrawText($"{totalBet:N2}", 315, 682.5f, 33, Color.Gold, isBold: true);
+        UiFont.DrawText("TOTAL BET", 315, 660, 16.5f, TextMuted, isBold: true);
+        UiFont.DrawText($"{totalBet:N2}", 315, 682.5f, 33, BurntOrange, isBold: true);
 
-        UiFont.DrawText("LAST WIN", 315, 745.5f, 16.5f, Color.LightGray, isBold: true);
-        UiFont.DrawText($"{lastWin:N2}", 315, 768, 33, lastWin > 0m ? Color.Lime : Color.Gray, isBold: true);
+        UiFont.DrawText("LAST WIN", 315, 745.5f, 16.5f, TextMuted, isBold: true);
+        UiFont.DrawText($"{lastWin:N2}", 315, 768, 33, lastWin > 0m ? new Color(22, 163, 74, 255) : TextMuted, isBold: true);
 
-        UiFont.DrawWrappedText(message, 120, 847.5f, 420, 22.5f, messageColor, isBold: true, lineSpacing: 4.5f);
+        bool isLightMsg = messageColor.R > 210 && messageColor.G > 210 && messageColor.B > 210;
+        UiFont.DrawWrappedText(message, 120, 847.5f, 420, 22.5f, isLightMsg ? TextDark : messageColor, isBold: true, lineSpacing: 4.5f);
     }
 
-    // --- Payout hint + footer -------------------------------------------------------------
+    //payout hint + footer
     public static void DrawPayoutTable()
     {
-        CasinoArt.DrawPanel(_texPanelPayouts, PayoutPanel, PanelBg, new Color(255, 255, 255, 25));
-        UiFont.DrawText("PAYOUTS (TO 1)", 1266, 684, 18, Color.Gold, isBold: true);
+        Raylib.DrawRectangleRec(PayoutPanel, PanelBg);
+        Raylib.DrawRectangleLinesEx(PayoutPanel, 1.5f, BorderColor);
+        UiFont.DrawText("PAYOUTS (TO 1)", 1266, 684, 18, BurntOrange, isBold: true);
 
         string[] left = ["Straight (1 number)  35", "Split (2)  17", "Street / Trio (3)  11", "Corner (4)  8"];
         string[] right = ["Six line (6)  5", "Dozen / Column  2", "Red/Black, Odd/Even,", "1-18 / 19-36  1"];
         for (int i = 0; i < 4; i++)
         {
-            UiFont.DrawText(left[i], 1266, 712.5f + i * 25.5f, 18, new Color(210, 220, 240, 255));
-            UiFont.DrawText(right[i], 1545, 712.5f + i * 25.5f, 18, new Color(210, 220, 240, 255));
+            UiFont.DrawText(left[i], 1266, 712.5f + i * 25.5f, 18, TextDark);
+            UiFont.DrawText(right[i], 1545, 712.5f + i * 25.5f, 18, TextDark);
         }
     }
 
@@ -392,13 +411,13 @@ internal static class RouletteUI
     {
         if (hover != null && bettingOpen)
         {
-            UiFont.DrawText($"{hover.Label}  -  pays {hover.PayoutRatio} to 1", 593, 972, 22.5f, Color.Gold, isBold: true);
+            UiFont.DrawText($"{hover.Label}  -  pays {hover.PayoutRatio} to 1", 593, 972, 22.5f, BurntOrange, isBold: true);
             return;
         }
 
         UiFont.DrawText(
             "Left click: place chip   |   Right click: remove bet   |   Click near edges or corners for split, street and corner bets",
-            593, 972, 19.5f, new Color(170, 180, 200, 255));
-        UiFont.DrawText("Single zero (European). Zero loses all outside bets.", 593, 1005, 18, new Color(130, 140, 160, 255));
+            593, 972, 19.5f, TextMuted);
+        UiFont.DrawText("Single zero (European). Zero loses all outside bets.", 593, 1005, 18, TextMuted);
     }
 }

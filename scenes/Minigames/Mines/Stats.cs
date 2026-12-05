@@ -8,7 +8,7 @@ namespace BINGO_MINUS.Mines
         public double Profit => Payout - Bet;
     }
 
-    /// <summary>Session totals + the last few rounds (shown in the right panel).</summary>
+    //session totals + the last few rounds (shown in the right panel).
     public static class Stats
     {
         public const int MaxHistory = 10;

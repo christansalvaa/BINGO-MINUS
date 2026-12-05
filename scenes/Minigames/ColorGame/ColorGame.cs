@@ -1,8 +1,8 @@
-// Color Game ("Perya") minigame: 3 dice, 6 colours, 1:1 per matching die.
-// Flow: Betting -> Rolling -> Result -> (NEW ROUND) -> Betting ...
-//  * Chips are taken from the wallet as soon as they are placed; UNDO/CLEAR/leaving refunds them.
-//  * The final dice are picked when the roll starts; the animation just reveals them one die at a time.
-//  * Winnings are paid when the last die stops (or immediately if the player leaves mid-roll).
+//color game ("perya") minigame: 3 dice, 6 colours, 1:1 per matching die.
+//flow: betting -> rolling -> result -> (new round) -> betting ...
+//* chips are taken from the wallet as soon as they are placed; undo/clear/leaving refunds them.
+//* the final dice are picked when the roll starts; the animation just reveals them one die at a time.
+//* winnings are paid when the last die stops (or immediately if the player leaves mid-roll).
 
 using System.Numerics;
 using Raylib_cs;
@@ -13,7 +13,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
 {
     private enum ColorGameState { Betting, Rolling, Result }
 
-    // Each die stops tumbling at its own time, then the result is held briefly.
+    //each die stops tumbling at its own time, then the result is held briefly.
     private static readonly float[] DieStopTimes = [1.1f, 1.7f, 2.3f];
     private const float RollDuration = 2.9f;
     private const float FaceChangeInterval = 0.07f;
@@ -22,14 +22,14 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
     private readonly CurrencyManager _currency;
     private readonly ColorGameBetBook _book = new();
     private readonly CasinoSfx _sfx = new();
-    private readonly List<DiceColor[]> _history = [];       // newest first
+    private readonly List<DiceColor[]> _history = [];       //newest first
     private decimal[] _lastBets = new decimal[ColorGameRules.All.Length];
 
     private ColorGameState _state;
     private int _selectedChip = 1;
     private bool _showOutOfCoins;
 
-    // Round data
+    //round data
     private DiceColor[] _result = new DiceColor[ColorGameRules.DiceCount];
     private readonly DiceColor[] _shown = new DiceColor[ColorGameRules.DiceCount];
     private readonly bool[] _dieStopped = new bool[ColorGameRules.DiceCount];
@@ -40,7 +40,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
     private float _flashTimer;
     private string _flashText = "";
 
-    // Animation
+    //animation
     private float _rollTime;
     private float _faceTimer;
 
@@ -65,7 +65,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         _state = ColorGameState.Betting;
         SetMessage("PLACE YOUR BETS", Color.LightGray);
 
-        // Dice rest on a nice spread of colours before the first roll.
+        //dice rest on a nice spread of colours before the first roll.
         for (int i = 0; i < _shown.Length; i++)
         {
             _shown[i] = ColorGameRules.All[(i * 2) % ColorGameRules.All.Length];
@@ -79,14 +79,14 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
 
     public void Stop()
     {
-        // Leaving mid-roll must not dodge a loss (or a win): settle the round first.
+        //leaving mid-roll must not dodge a loss (or a win): settle the round first.
         if (_state == ColorGameState.Rolling)
         {
             SettleRound();
         }
         else if (_state == ColorGameState.Betting && _book.HasBets)
         {
-            // Chips that were never rolled go back to the wallet.
+            //chips that were never rolled go back to the wallet.
             decimal refund = _book.Clear();
             if (refund > 0m) _currency.Add(refund);
         }
@@ -94,7 +94,6 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         _sfx.Unload();
     }
 
-    // ---------------------------------------------------------------------------------------
     public void Update(float deltaTime)
     {
         if (IsFinished) return;
@@ -138,7 +137,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // --- Betting ---------------------------------------------------------------------------
+    //betting
     private void UpdateBetting()
     {
         for (int i = 0; i < CasinoChips.Values.Length; i++)
@@ -202,7 +201,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
             Flash("NOT ENOUGH COINS");
             _sfx.Play(Sfx.Error, 0.6f);
 
-            // Nothing left to bet with at all -> offer a deposit.
+            //nothing left to bet with at all -> offer a deposit.
             if (_currency.Balance < CasinoChips.MinChip && !_book.HasBets)
             {
                 _showOutOfCoins = true;
@@ -254,7 +253,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         _sfx.Play(Sfx.Click, 0.6f);
     }
 
-    // --- Rolling ---------------------------------------------------------------------------
+    //rolling
     private void StartRoll()
     {
         _lastBets = _book.Snapshot();
@@ -336,7 +335,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // --- Result ----------------------------------------------------------------------------
+    //result
     private void UpdateResult()
     {
         if (UiButton.WasClicked(ColorGameUI.BtnRoll))
@@ -350,7 +349,7 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // Clears the settled bets from the board (they are already paid out) and reopens betting.
+    //clears the settled bets from the board (they are already paid out) and reopens betting.
     private void NewRound()
     {
         _book.Clear();
@@ -364,7 +363,6 @@ public sealed class ColorGameMinigame : IMinigame, IDepositRequester
         }
     }
 
-    // ---------------------------------------------------------------------------------------
     private void SetMessage(string text, Color color)
     {
         _message = text;

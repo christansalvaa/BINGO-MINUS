@@ -6,12 +6,12 @@ namespace BINGO_MINUS.Mines
 {
     public enum GameState
     {
-        Idle,      // choose bet / mines, press BET
-        Playing,   // round in progress: pick cards or cash out
-        BombHit    // 2 second explosion: smoke, shake, red fog (input locked)
+        Idle,      //choose bet / mines, press bet
+        Playing,   //round in progress: pick cards or cash out
+        BombHit    //2 second explosion: smoke, shake, red fog (input locked)
     }
 
-    /// <summary>Rules, input and the state machine (same job as your old GameManager).</summary>
+    //rules, input and the state machine (same job as your old gamemanager).
     public static class GameManager
     {
         public const double MinBet = 1.00;
@@ -23,15 +23,17 @@ namespace BINGO_MINUS.Mines
         public static double Bet = 10.00;
         public static string BetText = "10.00";
         public static bool EditingBet;
-        public static bool BetSelected;        // text is "selected": first key replaces it
+        public static bool BetSelected;        //text is "selected": first key replaces it
 
-        public static int Mines = 3;           // what the player picked in the panel
-        public static double RoundBet;         // bet locked in for the current round
+        public static int Mines = 3;           //what the player picked in the panel
+        public static double RoundBet;         //bet locked in for the current round
         public static double CurrentMultiplier = 1.00;
 
         public static string Banner = "";
         public static Color BannerColor = Theme.Text;
         public static float BannerTimer;
+        public static bool ShowOutOfCoinsModal;
+        public static decimal OutOfCoinsNeeded;
 
         private static double CurrentBalance => _currency != null ? (double)_currency.Balance : 0.0;
 
@@ -43,6 +45,8 @@ namespace BINGO_MINUS.Mines
             BetSelected = false;
             Banner = "";
             BannerTimer = 0f;
+            ShowOutOfCoinsModal = false;
+            OutOfCoinsNeeded = 0m;
             BoardManager.Build();
             SetBet(Bet);
         }
@@ -57,20 +61,13 @@ namespace BINGO_MINUS.Mines
             Effects.Update(dt);
             if (BannerTimer > 0f) BannerTimer -= dt;
 
-            if (State == GameState.BombHit)
-            {
-                // input is locked until the 2 second effect is over
-                if (!Effects.BombActive) State = GameState.Idle;
-                return;
-            }
-
             bool click = Raylib.IsMouseButtonPressed(MouseButton.Left);
 
             if (State == GameState.Idle) UpdateIdle(mouse, click);
             else if (State == GameState.Playing) UpdatePlaying(mouse, click);
         }
 
-        // ------------------------------------------------------------------ Idle
+        //idle
         private static void UpdateIdle(Vector2 mouse, bool click)
         {
             UpdateBetTyping();
@@ -111,8 +108,8 @@ namespace BINGO_MINUS.Mines
                 if (BetSelected) { BetText = ""; BetSelected = false; }
 
                 int dot = BetText.IndexOf('.');
-                if (ch == '.' && dot >= 0) continue;                 // only one dot
-                if (dot >= 0 && BetText.Length - dot > 2) continue;  // max 2 decimals
+                if (ch == '.' && dot >= 0) continue;                 //only one dot
+                if (dot >= 0 && BetText.Length - dot > 2) continue;  //max 2 decimals
                 if (BetText.Length >= 9) continue;
 
                 BetText += (char)ch;
@@ -135,7 +132,7 @@ namespace BINGO_MINUS.Mines
             if (double.TryParse(BetText, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
                 SetBet(v);
             else
-                SetBet(Bet);   // empty / invalid: put the old value back
+                SetBet(Bet);   //empty / invalid: put the old value back
 
             EditingBet = false;
             BetSelected = false;
@@ -148,7 +145,7 @@ namespace BINGO_MINUS.Mines
             BetText = Bet.ToString("F2", CultureInfo.InvariantCulture);
         }
 
-        // --------------------------------------------------------------- Playing
+        //playing
         private static void UpdatePlaying(Vector2 mouse, bool click)
         {
             if (click)
@@ -181,7 +178,16 @@ namespace BINGO_MINUS.Mines
             decimal betAmount = (decimal)Math.Round(Bet, 2);
             if (_currency == null || betAmount <= 0 || !_currency.TrySpend(betAmount))
             {
-                ShowBanner("Not enough balance", Theme.Red);
+                CasinoSfx.PlayGlobal(Sfx.Error);
+                if (_currency != null && betAmount > _currency.Balance)
+                {
+                    OutOfCoinsNeeded = betAmount;
+                    ShowOutOfCoinsModal = true;
+                }
+                else
+                {
+                    ShowBanner("Enter a valid bet", Theme.Red);
+                }
                 return;
             }
 
@@ -211,24 +217,22 @@ namespace BINGO_MINUS.Mines
             if (hitBomb)
             {
                 AudioManager.PlayBomb();
-                State = GameState.BombHit;
+                State = GameState.Idle;
                 Stats.Record(RoundBet, 0.0, 0.0);
 
                 Vector2 center = new Vector2(card.Bounds.X + card.Bounds.Width / 2f, card.Bounds.Y + card.Bounds.Height / 2f);
                 Effects.TriggerBomb(center);
-                BoardManager.ExposeRest(0.55f, 0.03f);
+                BoardManager.ExposeRest(0.25f, 0.025f);
 
-                bool refilled = AfterRound();
-                string msg = $"BOOM!  -${RoundBet:F2}";
-                if (refilled) msg += "  (balance reset)";
-                ShowBanner(msg, Theme.Red);
+                AfterRound();
+                ShowBanner($"BOOM!  -${RoundBet:F2}", Theme.Red);
             }
             else
             {
                 AudioManager.PlayDiamond();
                 CurrentMultiplier = BoardManager.Multiplier(BoardManager.MineCount, BoardManager.GemsFound);
 
-                // found every gem -> automatic cash out
+                //found every gem -> automatic cash out
                 if (BoardManager.GemsFound >= BoardManager.CardCount - BoardManager.MineCount) CashOut();
             }
         }
@@ -245,7 +249,7 @@ namespace BINGO_MINUS.Mines
             ShowBanner($"CASHED OUT  {CurrentMultiplier:F2}x   +${payout - RoundBet:F2}", Theme.Green);
         }
 
-        /// <summary>Keeps the bet valid after a round finishes.</summary>
+        //keeps the bet valid after a round finishes.
         private static bool AfterRound()
         {
             SetBet(Bet);
